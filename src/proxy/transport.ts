@@ -14,6 +14,8 @@ export interface DualTransportConnection {
 }
 
 const CONNECTION_TIMEOUT_MS = 12_000;
+const MAX_REDIRECTS = 3;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CLIENT_INFO = {
   name: "mcp-nexus",
   version: "1.0.0",
@@ -40,9 +42,11 @@ function isPrivateIpv4(hostname: string): boolean {
   if (a === 10) return true; // 10.0.0.0/8
   if (a === 127) return true; // 127.0.0.0/8 (loopback)
   if (a === 0) return true; // 0.0.0.0/8
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
   if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
   if (a === 192 && b === 168) return true; // 192.168.0.0/16
   if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a >= 224) return true; // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved
 
   return false;
 }
@@ -151,6 +155,99 @@ function getErrorMessage(error: unknown): string {
   return String(error);
 }
 
+export function createSafeFetch(
+  initialOrigin: string,
+  authHeader?: string,
+): typeof fetch {
+  return async (input, init) => {
+    const isRequestInput = input instanceof Request;
+    const rawUrl =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+
+    let currentUrl = validateRemoteMcpUrl(rawUrl);
+    let method = init?.method ?? (isRequestInput ? input.method : undefined);
+    let body = init?.body ?? (isRequestInput ? input.body : undefined);
+    const signal = init?.signal ?? (isRequestInput ? input.signal : undefined);
+
+    const headers = new Headers(
+      init?.headers ?? (isRequestInput ? input.headers : undefined),
+    );
+
+    if (authHeader && currentUrl.origin === initialOrigin) {
+      if (!headers.has("Authorization")) {
+        headers.set("Authorization", authHeader);
+      }
+    } else if (currentUrl.origin !== initialOrigin) {
+      headers.delete("Authorization");
+    }
+
+    for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
+      const response = await fetch(currentUrl.toString(), {
+        ...init,
+        method,
+        body,
+        headers,
+        signal,
+        redirect: "manual",
+      });
+
+      if (!REDIRECT_STATUSES.has(response.status)) {
+        return response;
+      }
+
+      const location = response.headers.get("location");
+      if (!location) {
+        return response;
+      }
+
+      void response.body?.cancel();
+
+      if (redirectCount === MAX_REDIRECTS) {
+        throw new Error(
+          `Remote MCP server exceeded maximum redirect limit (${MAX_REDIRECTS}).`,
+        );
+      }
+
+      let resolvedNext: URL;
+      try {
+        resolvedNext = new URL(location, currentUrl);
+      } catch {
+        throw new Error(
+          `Remote MCP server returned an invalid redirect Location header.`,
+        );
+      }
+
+      const validatedNext = validateRemoteMcpUrl(resolvedNext.toString());
+
+      if (validatedNext.origin !== initialOrigin) {
+        headers.delete("Authorization");
+      }
+
+      const upperMethod = (method ?? "GET").toUpperCase();
+      if (
+        response.status === 303 ||
+        ((response.status === 301 || response.status === 302) &&
+          upperMethod === "POST")
+      ) {
+        method = "GET";
+        body = undefined;
+        headers.delete("Content-Type");
+        headers.delete("Content-Length");
+      }
+
+      currentUrl = validatedNext;
+    }
+
+    throw new Error(
+      `Remote MCP server exceeded maximum redirect limit (${MAX_REDIRECTS}).`,
+    );
+  };
+}
+
 async function attemptSingleTransport(
   url: URL,
   mode: ResolvedTransport,
@@ -158,26 +255,17 @@ async function attemptSingleTransport(
   authHeader: string | undefined,
 ): Promise<DualTransportConnection> {
   const client = new Client(CLIENT_INFO);
-
-  const authFetch: typeof fetch | undefined = authHeader
-    ? (input, init) => {
-        const headers = new Headers(init?.headers);
-        if (!headers.has("Authorization")) {
-          headers.set("Authorization", authHeader);
-        }
-        return fetch(input, { ...init, headers });
-      }
-    : undefined;
+  const safeFetch = createSafeFetch(url.origin, authHeader);
 
   const transport =
     mode === "streamable-http"
       ? new StreamableHTTPClientTransport(url, {
           requestInit,
-          ...(authFetch ? { fetch: authFetch } : {}),
+          fetch: safeFetch,
         })
       : new SSEClientTransport(url, {
           requestInit,
-          ...(authFetch ? { fetch: authFetch } : {}),
+          fetch: safeFetch,
         });
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -192,8 +280,11 @@ async function attemptSingleTransport(
     }, CONNECTION_TIMEOUT_MS);
   });
 
+  const connectPromise = client.connect(transport);
+  connectPromise.catch(() => undefined);
+
   try {
-    await Promise.race([client.connect(transport), timeoutPromise]);
+    await Promise.race([connectPromise, timeoutPromise]);
   } catch (error) {
     try {
       await client.close();

@@ -10,6 +10,33 @@ import {
   type ResolvedTransport,
 } from "./transport";
 
+const LIST_TOOLS_TIMEOUT_MS = 15_000;
+const TOOL_CALL_TIMEOUT_MS = 25_000;
+
+async function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  label: string,
+): Promise<T> {
+  operation.catch(() => undefined);
+
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${timeoutMs / 1000}s.`));
+    }, timeoutMs);
+  });
+
+  try {
+    return await Promise.race([operation, timeoutPromise]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 function safeJsonStringify(value: unknown): string {
   try {
     return JSON.stringify(value) ?? "";
@@ -65,7 +92,11 @@ export async function discoverRemoteMcp(
   );
 
   try {
-    const response = await client.listTools();
+    const response = await withTimeout(
+      client.listTools(),
+      LIST_TOOLS_TIMEOUT_MS,
+      "Remote MCP tools/list",
+    );
     const tools: CachedToolSchema[] = (response.tools ?? []).map((tool) => ({
       name: tool.name,
       description: tool.description ?? "",
@@ -99,10 +130,14 @@ export async function executeRemoteTool(params: {
   );
 
   try {
-    const result = await client.callTool({
-      name: params.toolName,
-      arguments: params.args ?? {},
-    });
+    const result = await withTimeout(
+      client.callTool({
+        name: params.toolName,
+        arguments: params.args ?? {},
+      }),
+      TOOL_CALL_TIMEOUT_MS,
+      `Remote MCP tool '${params.toolName}'`,
+    );
 
     const rawText = serializeToolContent(result.content);
 
