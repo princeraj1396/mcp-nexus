@@ -1,1 +1,28 @@
-# Cloudflare Workers, D1, and R2 bindings config
+# Cloudflare Workers, D1, and R2 bindings configuration for mcp-nexus
+name = "mcp-nexus"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cloudflare D1 Database Binding (env.DB)
+# Create with: npx wrangler d1 create mcp-nexus-db
+# Replace PLACEHOLDER_D1_DATABASE_ID with your actual D1 database_id.
+[[d1_databases]]
+binding = "DB"
+database_name = "mcp-nexus-db"
+database_id = "PLACEHOLDER_D1_DATABASE_ID"
+
+# Cloudflare R2 Object Storage Binding (env.STORAGE)
+# Create with: npx wrangler r2 bucket create mcp-nexus-storage
+[[r2_buckets]]
+binding = "STORAGE"
+bucket_name = "mcp-nexus-storage"
+
+# Required Secrets (NEVER hardcode secrets in wrangler.toml):
+# - SECRET_SLUG: Secret URL path segment protecting /:secret/mcp and /:secret/sse
+# - ENCRYPTION_KEY: 32-byte key used with Web Crypto API AES-GCM to encrypt remote auth headers
+#
+# Local development: copy .dev.vars.example to .dev.vars and set SECRET_SLUG & ENCRYPTION_KEY.
+# Production deploy: run:
+#   npx wrangler secret put SECRET_SLUG
+#   npx wrangler secret put ENCRYPTION_KEY
