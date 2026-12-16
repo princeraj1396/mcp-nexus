@@ -11,7 +11,7 @@ import {
   upsertMcpServer,
 } from "./storage/d1";
 import { offloadLargeOutputIfNeeded, readR2Output } from "./storage/r2";
-import type { Env } from "./types";
+import { APP_VERSION, type Env, type McpServerPublicInfo } from "./types";
 import {
   decryptSecret,
   encryptSecret,
@@ -41,10 +41,39 @@ function requireEncryptionKey(env: Env): string {
   return env.ENCRYPTION_KEY;
 }
 
+function formatServerSection(
+  srv: McpServerPublicInfo,
+  showSchemas: boolean,
+): string {
+  const toolEntries =
+    srv.tools.length > 0
+      ? srv.tools
+          .map((tool) =>
+            showSchemas
+              ? [
+                  `  - ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
+                  `    inputSchema: ${JSON.stringify(tool.inputSchema)}`,
+                ].join("\n")
+              : `  - ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
+          )
+          .join("\n")
+      : "  (No cached tools)";
+
+  return [
+    `### ${srv.alias}`,
+    `- URL: ${srv.url}`,
+    `- Transport: ${srv.transport_type}`,
+    `- Auth Configured: ${srv.has_auth ? "yes" : "no"}`,
+    `- Updated At: ${srv.updated_at}`,
+    `- Tools (${srv.tools.length}):`,
+    toolEntries,
+  ].join("\n");
+}
+
 export function createMasterMcpServer(env: Env): McpServer {
   const server = new McpServer({
     name: "mcp-nexus",
-    version: "1.0.0",
+    version: APP_VERSION,
   });
 
   // 1) connect_mcp
@@ -176,14 +205,60 @@ export function createMasterMcpServer(env: Env): McpServer {
     "list_mcps",
     {
       description:
-        "List all currently connected remote MCP servers and their cached tool schemas (name, description, and inputSchema) so you know what tools are available for call_tool.",
-      inputSchema: {},
+        "List currently connected remote MCP servers and their cached tools. Optionally filter by a single alias or set includeSchemas to false for a compact overview without full JSON inputSchemas.",
+      inputSchema: {
+        alias: z
+          .string()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe("Optional server alias to filter results to a single connected MCP server"),
+        includeSchemas: z
+          .boolean()
+          .optional()
+          .default(true)
+          .describe("Whether to include full JSON inputSchema for each tool (default: true; set false for a compact overview)"),
+      },
     },
-    async () => {
+    async ({ alias, includeSchemas }) => {
       try {
-        const servers = await listMcpServers(env.DB);
+        const allServers = await listMcpServers(env.DB);
+        const trimmedAlias = alias?.trim();
+        const showSchemas = includeSchemas ?? true;
 
-        if (servers.length === 0) {
+        if (trimmedAlias && trimmedAlias.length > 0) {
+          const matched = allServers.find((srv) => srv.alias === trimmedAlias);
+          if (!matched) {
+            const notFoundHint =
+              allServers.length === 0
+                ? "No remote MCP servers are currently connected; use connect_mcp to add one."
+                : "Call list_mcps without an alias to see all connected servers.";
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text" as const,
+                  text: `MCP server '${trimmedAlias}' not found. ${notFoundHint}`,
+                },
+              ],
+            };
+          }
+
+          const modeSuffix = showSchemas
+            ? ""
+            : " [compact mode: inputSchemas omitted]";
+
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: `Connected MCP Server '${matched.alias}'${modeSuffix}:\n\n${formatServerSection(matched, showSchemas)}`,
+              },
+            ],
+          };
+        }
+
+        if (allServers.length === 0) {
           return {
             content: [
               {
@@ -194,35 +269,19 @@ export function createMasterMcpServer(env: Env): McpServer {
           };
         }
 
-        const sections = servers.map((srv) => {
-          const toolEntries =
-            srv.tools.length > 0
-              ? srv.tools
-                  .map((tool) =>
-                    [
-                      `  - ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
-                      `    inputSchema: ${JSON.stringify(tool.inputSchema)}`,
-                    ].join("\n"),
-                  )
-                  .join("\n")
-              : "  (No cached tools)";
+        const sections = allServers.map((srv) =>
+          formatServerSection(srv, showSchemas),
+        );
 
-          return [
-            `### ${srv.alias}`,
-            `- URL: ${srv.url}`,
-            `- Transport: ${srv.transport_type}`,
-            `- Auth Configured: ${srv.has_auth ? "yes" : "no"}`,
-            `- Updated At: ${srv.updated_at}`,
-            `- Tools (${srv.tools.length}):`,
-            toolEntries,
-          ].join("\n");
-        });
+        const modeSuffix = showSchemas
+          ? ""
+          : " [compact mode: inputSchemas omitted — pass alias with includeSchemas=true to inspect full tool schemas]";
 
         return {
           content: [
             {
               type: "text" as const,
-              text: `Connected MCP Servers (${servers.length}):\n\n${sections.join("\n\n")}`,
+              text: `Connected MCP Servers (${allServers.length})${modeSuffix}:\n\n${sections.join("\n\n")}`,
             },
           ],
         };

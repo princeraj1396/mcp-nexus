@@ -1,5 +1,7 @@
 // TypeScript interfaces & Cloudflare Env bindings
 
+export const APP_VERSION = "1.0.0";
+
 export interface Env {
   DB: D1Database;
   STORAGE: R2Bucket;

@@ -3,7 +3,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { TransportType } from "../types";
+import { APP_VERSION, type TransportType } from "../types";
 
 export type ResolvedTransport = "streamable-http" | "sse";
 
@@ -18,7 +18,7 @@ const MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CLIENT_INFO = {
   name: "mcp-nexus",
-  version: "1.0.0",
+  version: APP_VERSION,
 };
 
 function isPrivateIpv4(hostname: string): boolean {
