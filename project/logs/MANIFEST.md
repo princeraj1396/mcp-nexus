@@ -7,3 +7,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `README.md` | File | Setup | Purpose and update rules for `project/logs/` |
 | `MANIFEST.md` | File | Setup | Inventory of all update/fix log files |
 | `phase-03-config-schema-types.md` | File | Phase 3 | Phase 3 completion log for config, dependencies, schema, and `src/types.ts` |
+| `phase-04-security-storage.md` | File | Phase 4 | Phase 4 completion log for `src/utils/crypto.ts`, `src/storage/d1.ts`, and `src/storage/r2.ts` |
