@@ -1,5 +1,13 @@
 # AGENTS.md — Engineering Rules for `mcp-nexus`
 
+> **MANDATORY PRE-CODING RULE (READ FIRST):**
+> Before writing, editing, or refactoring **any** code in `src/`, every AI coding agent **MUST** read the Single Source of Truth documents in full:
+> 1. `project/01-MISSION-AND-OVERVIEW.md`
+> 2. `project/02-FEATURES-AND-WORKFLOWS.md`
+> 3. `project/03-TECH-STACK-AND-RULES.md`
+>
+> Do not invent features outside this scope, do not build any web UI, and do not violate any runtime or security guardrail defined below.
+
 This document defines mandatory engineering, security, storage, code-style, and documentation rules for all AI coding agents and contributors working on **mcp-nexus** (Headless Master MCP Gateway for Cloudflare Workers).
 
 ---
