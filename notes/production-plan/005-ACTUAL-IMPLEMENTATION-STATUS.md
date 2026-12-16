@@ -1,7 +1,7 @@
 # 005 — Actual Implementation Status Tracker (`mcp-nexus`)
 
 - **Baseline Commit:** `52ef25b8829b355ab0ef8e4c95509e9a8730ceec`
-- **Latest Code Commit:** `266632082d8d1f8d900af64a83d50099ab2d60c4` (`Phase-04`)
+- **Latest Code Commit:** `e3c716637eee5e6f41c9bfe6cd15ebfd884878b9` (`Phase-05`)
 - **Last Updated:** 2026-12-17
 
 ---
@@ -32,6 +32,8 @@
 | All 5 Master MCP meta-tools (`connect_mcp`, `list_mcps`, `call_tool`, `disconnect_mcp`, `read_r2_output`) | `src/server.ts:71-510` | Implemented, typechecked & Zod v4 -> JSON Schema verified |
 | D1 SQLite schema (`mcp_servers`, `execution_logs`, 2 indexes) | `schema.sql:1-31` | Ready for `db:init:local` / `db:init:remote` |
 | TypeScript strict compilation (`npm run typecheck`) | `tsconfig.json`, `package.json` | Verified passing (`0` errors) |
+| **Automated Vitest unit & integration suite (`50` tests across 6 files)** *(Phase-05)* | `vitest.config.ts`, `tests/*.test.ts`, `package.json` | Verified passing (`50/50` tests, `e3c7166`) |
+| **Gitea Actions CI workflow & `build:check` script** *(Phase-05)* | `.gitea/workflows/ci.yml`, `package.json` | Configured & committed (`e3c7166`) |
 
 ---
 
@@ -50,14 +52,14 @@
 - **After Phase-04 (`COMPLETED` — `2666320`):**
   - Exported shared `APP_VERSION = "1.0.0"` in `src/types.ts` and reused in `src/server.ts` and `src/proxy/transport.ts`.
   - Added backward-compatible `alias?: string` and `includeSchemas?: boolean` (default `true`) filtering to `list_mcps`, plus `isError: true` unknown-alias response (`EH-06`).
-- **After Phase-05 (`PENDING`):** Automated Vitest unit & integration test suite, `wrangler deploy --dry-run` script, and Gitea CI workflow.
+- **After Phase-05 (`COMPLETED` — `e3c7166`):**
+  - Added Vitest (`vitest.config.ts`, `tests/setup.ts`) and 6 test suites (`50/50` passing tests) covering crypto, SSRF/redirects, R2, D1, all 5 meta-tools, and the Hono gateway.
+  - Added `"test"` and `"build:check"` (`wrangler deploy --dry-run`) scripts in `package.json` and `.gitea/workflows/ci.yml`.
 - **After Phase-06 (`PENDING`):** Full verified user & operator documentation under `docs/`.
 
 ---
 
 ## 3. Still Pending / Not Yet Working (Remaining Gap List)
 
-1. **Automated Tests (`0` tests):** No unit or integration tests exist yet (`Phase-05`).
-2. **CI Pipeline:** No `.gitea/workflows/ci.yml` exists yet (`Phase-05`).
-3. **User Documentation (`docs/`):** All guide files under `docs/` are still empty placeholders (`Phase-06`).
-4. **Live Cloudflare Provisioning:** `wrangler.toml` still has `PLACEHOLDER_D1_DATABASE_ID`; D1 database, R2 bucket, and production secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`) have not yet been provisioned on Cloudflare (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md`).
+1. **User Documentation (`docs/`):** All guide files under `docs/` are still empty placeholders (`Phase-06`).
+2. **Live Cloudflare Provisioning:** `wrangler.toml` still has `PLACEHOLDER_D1_DATABASE_ID`; D1 database, R2 bucket, and production secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`) have not yet been provisioned on Cloudflare (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md`).

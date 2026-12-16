@@ -9,10 +9,10 @@
 
 | Metric | Value |
 | --- | --- |
-| **Completed Phases** | `4 / 6` |
-| **Remaining Phases** | `2 / 6` |
-| **Current Active Phase** | `Phase-05` (Awaiting approval) |
-| **Latest Verified Code Commit** | `2666320` (`npm run typecheck`: PASS) |
+| **Completed Phases** | `5 / 6` |
+| **Remaining Phases** | `1 / 6` |
+| **Current Active Phase** | `Phase-06` (Awaiting approval) |
+| **Latest Verified Code Commit** | `e3c7166` (`npm run typecheck`: PASS, `npm test`: `50/50` PASS) |
 
 ---
 
@@ -24,7 +24,7 @@
 | **Phase-02** | Proxy SSRF Redirect Guard & Execution Timeouts (`F-02`, `F-04`) | `COMPLETED` | 2026-12-17 | `4665842` | YES (`src/proxy/transport.ts`, `src/proxy/client.ts` only) |
 | **Phase-03** | HTTP Gateway Headers, Body Limits & R2 Memory Guard (`F-05`, `F-06`) | `COMPLETED` | 2026-12-17 | `1496789` | YES (`src/index.ts`, `src/storage/r2.ts` only) |
 | **Phase-04** | Context-Safe `list_mcps` Filtering & Shared Version Constant (`F-07`, `F-10`) | `COMPLETED` | 2026-12-17 | `2666320` | YES (`src/types.ts`, `src/server.ts`, `src/proxy/transport.ts` only) |
-| **Phase-05** | Automated Test Suite, Dry-Run Build & Gitea CI (`F-08`) | `PENDING` | — | — | — |
+| **Phase-05** | Automated Test Suite, Dry-Run Build & Gitea CI (`F-08`) | `COMPLETED` | 2026-12-17 | `e3c7166` | YES (`package.json`, `vitest.config.ts`, `tests/**`, `.gitea/workflows/ci.yml` only) |
 | **Phase-06** | Complete `docs/` User Guides & Pre-Deploy Readiness (`F-09`, `F-10`) | `PENDING` | — | — | — |
 
 ---
@@ -72,15 +72,17 @@
 - **Verification Proof:** `npm run typecheck` (`tsc --noEmit`): exit code `0`, `0` errors; `list_mcps` Zod v4 schema verified via `toJsonSchemaCompat` (clean draft-07, zero required fields).
 
 ### Phase-05 — Automated Test Suite, Dry-Run Build & Gitea CI
-- **Status:** `PENDING` (Next to implement)
-- **Planned Additions / Updates:**
-  - Add Vitest test suite (`tests/*.test.ts`), `"test"` & `"build:check"` scripts in `package.json`, and `.gitea/workflows/ci.yml`.
-- **Scope Lock Check:** Must NOT modify `src/**`, `schema.sql`, `wrangler.toml`, or `docs/**`.
-- **Completed Features / Fixes:** *(To be filled upon Phase-05 completion)*
-- **Verification Proof:** *(To be filled upon Phase-05 completion)*
+- **Status:** `COMPLETED` (2026-12-17 — Commit `e3c716637eee5e6f41c9bfe6cd15ebfd884878b9`)
+- **Completed Features / Fixes:**
+  - Added `vitest@^2.1.8` devDependency plus `"test": "vitest run"` and `"build:check": "wrangler deploy --dry-run"` scripts to `package.json`.
+  - Added `vitest.config.ts` and `tests/setup.ts` (Web Crypto polyfill for Node 18 compatibility; no-op on Node 19+/22).
+  - Created 6 test suites (`50` passing tests total): `tests/crypto.test.ts` (5), `tests/transport.test.ts` (28), `tests/r2.test.ts` (4), `tests/d1.test.ts` (5), `tests/server.test.ts` (3 end-to-end meta-tool flows via `InMemoryTransport`), and `tests/index.test.ts` (5 gateway/auth/413/security-header/initialize checks).
+  - Added `.gitea/workflows/ci.yml` running `npm install`, `npm run typecheck`, and `npm test` on pushes and pull requests to `main`.
+- **Scope Lock Check:** **PASS** — ONLY `package.json`, `vitest.config.ts`, `tests/**`, and `.gitea/workflows/ci.yml` were added/modified. Zero changes to `src/**`, `schema.sql`, `wrangler.toml`, or `docs/**`.
+- **Verification Proof:** `npm run typecheck` exit `0`; `npm test` (`vitest run`) `6/6` files, `50/50` tests passed.
 
 ### Phase-06 — Complete `docs/` User Guides & Pre-Deploy Readiness
-- **Status:** `PENDING`
+- **Status:** `PENDING` (Next to implement)
 - **Planned Additions / Updates:**
   - Populate all placeholder user/operator guides in `docs/` strictly matching verified implementation.
 - **Scope Lock Check:** Must NOT modify `src/**`, `tests/**`, `schema.sql`, `package.json`, or `wrangler.toml`.
