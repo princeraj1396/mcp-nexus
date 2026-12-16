@@ -12,3 +12,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `phase-06-server-gateway.md` | File | Phase 6 | Phase 6 completion log for `src/server.ts` and `src/index.ts` |
 | `audit-forensic-remediation.md` | File | Audit | Forensic audit remediation log for security, cleanup, and doc drift fixes |
 | `prod-phase-01-secret-redaction-auth.md` | File | Prod Phase-01 | Secret redaction across errors/logs/R2 and safe credential preservation on `connect_mcp` reconnect |
+| `prod-phase-02-proxy-ssrf-timeouts.md` | File | Prod Phase-02 | SSRF redirect guard, CGNAT/multicast IPv4 blocks, and bounded remote execution timeouts |
