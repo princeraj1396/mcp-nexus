@@ -34,18 +34,20 @@
 
 `mcp-nexus` intentionally exposes **only 5 meta-tools** to the connected AI agent, keeping the agent's top-level tool context compact even when dozens of remote MCP servers are registered:
 
-#### 1. `connect_mcp(alias, url, authHeader?)`
+#### 1. `connect_mcp(alias, url, authHeader?, transport?, clearAuth?)`
 - **Purpose:** Register or update a remote MCP server at runtime.
 - **Inputs (Zod-validated):**
   - `alias` (`string`, required): Unique short identifier (e.g., `gitea`, `github`, `linear`).
   - `url` (`string`, required): Remote MCP endpoint URL.
   - `authHeader` (`string`, optional): Authorization header value (e.g., `Bearer <token>`).
+  - `transport` (`"auto" | "streamable-http" | "sse"`, optional): Defaults to `"auto"`.
+  - `clearAuth` (`boolean`, optional): Defaults to `false`. When `authHeader` is omitted and `clearAuth` is `false`, existing encrypted credentials for that alias are preserved and reused on reconnect; set `clearAuth: true` to explicitly clear stored credentials.
 - **Behavior:**
   - Auto-detects remote transport (tries Streamable HTTP first, falls back to SSE).
   - Performs MCP handshake and retrieves `tools/list`.
-  - Encrypts `authHeader` via AES-256-GCM before persisting.
+  - Encrypts `authHeader` via AES-256-GCM before persisting (or preserves existing `encrypted_auth` on reconnect unless `clearAuth: true`).
   - Upserts server metadata, detected `transport_type`, `encrypted_auth`, and cached `tools_cache` into D1 (`mcp_servers`).
-- **Output:** Connection confirmation, detected transport type, and discovered tool catalog (never echoes `authHeader`).
+- **Output:** Connection confirmation, detected transport type, and discovered tool catalog (never echoes `authHeader`; all error outputs are secret-redacted).
 
 #### 2. `list_mcps()`
 - **Purpose:** Discover all currently registered remote MCP servers and their available tools.
