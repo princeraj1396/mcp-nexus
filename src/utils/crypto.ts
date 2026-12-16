@@ -1,6 +1,7 @@
 // Web Crypto API (AES-GCM) encryption/decryption for auth tokens & constant-time comparison
 
 const AES_GCM_IV_LENGTH = 12;
+const MIN_SECRET_REDACTION_LENGTH = 4;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -113,4 +114,40 @@ export function constantTimeEqual(a: string, b: string): boolean {
   }
 
   return diff === 0;
+}
+
+export function redactSensitiveText(
+  input: string,
+  secrets?: ReadonlyArray<string | undefined | null>,
+): string {
+  if (!input) {
+    return "";
+  }
+
+  let output = input;
+
+  if (secrets && secrets.length > 0) {
+    const uniqueSecrets = Array.from(
+      new Set(
+        secrets
+          .map((value) => (typeof value === "string" ? value.trim() : ""))
+          .filter((value) => value.length >= MIN_SECRET_REDACTION_LENGTH),
+      ),
+    ).sort((a, b) => b.length - a.length);
+
+    for (const secret of uniqueSecrets) {
+      output = output.split(secret).join("[REDACTED]");
+    }
+  }
+
+  output = output.replace(
+    /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{4,}/gi,
+    "$1 [REDACTED]",
+  );
+  output = output.replace(
+    /(authorization["']?\s*[:=]\s*)(["']?)[^\r\n"',}]+\2/gi,
+    "$1$2[REDACTED]$2",
+  );
+
+  return output;
 }

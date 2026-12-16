@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { Hono, type Context } from "hono";
 import { createMasterMcpServer } from "./server";
 import type { Env } from "./types";
-import { constantTimeEqual } from "./utils/crypto";
+import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -81,7 +81,12 @@ app.notFound((c) => {
 });
 
 app.onError((error, c) => {
-  console.error("Unhandled mcp-nexus worker error:", error);
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const safeMessage = redactSensitiveText(rawMessage, [
+    c.env.SECRET_SLUG,
+    c.env.ENCRYPTION_KEY,
+  ]);
+  console.error("Unhandled mcp-nexus worker error:", safeMessage);
   return c.json({ error: "Internal server error" }, 500);
 });
 

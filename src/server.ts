@@ -12,13 +12,24 @@ import {
 } from "./storage/d1";
 import { offloadLargeOutputIfNeeded, readR2Output } from "./storage/r2";
 import type { Env } from "./types";
-import { decryptSecret, encryptSecret } from "./utils/crypto";
+import {
+  decryptSecret,
+  encryptSecret,
+  redactSensitiveText,
+} from "./utils/crypto";
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
   return String(error);
+}
+
+function getSafeErrorMessage(
+  error: unknown,
+  secrets?: ReadonlyArray<string | undefined | null>,
+): string {
+  return redactSensitiveText(getErrorMessage(error), secrets);
 }
 
 function requireEncryptionKey(env: Env): string {
@@ -41,7 +52,7 @@ export function createMasterMcpServer(env: Env): McpServer {
     "connect_mcp",
     {
       description:
-        "Connect or update a remote MCP server by alias and URL. Auto-detects Streamable HTTP or SSE transport, encrypts any authHeader at rest, and caches discovered tool schemas in D1.",
+        "Connect or update a remote MCP server by alias and URL. Auto-detects Streamable HTTP or SSE transport, encrypts any authHeader at rest, preserves existing credentials on reconnect unless clearAuth is true, and caches discovered tool schemas in D1.",
       inputSchema: {
         alias: z
           .string()
@@ -65,24 +76,50 @@ export function createMasterMcpServer(env: Env): McpServer {
           .optional()
           .default("auto")
           .describe('Preferred transport ("auto" probes Streamable HTTP then falls back to SSE)'),
+        clearAuth: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("Set to true to explicitly remove stored authentication credentials when updating an existing alias"),
       },
     },
-    async ({ alias, url, authHeader, transport }) => {
+    async ({ alias, url, authHeader, transport, clearAuth }) => {
+      const trimmedAuth = authHeader?.trim();
+      const hasNewAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
+      let effectiveAuth: string | undefined;
+
       try {
-        const trimmedAuth = authHeader?.trim();
-        const hasAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
-        const encryptionKey = hasAuth ? requireEncryptionKey(env) : null;
+        let encryptionKey: string | null = null;
+        let preservedEncryptedAuth: string | null = null;
+        let authStatusLabel = "no";
+
+        if (hasNewAuth && trimmedAuth) {
+          encryptionKey = requireEncryptionKey(env);
+          effectiveAuth = trimmedAuth;
+          authStatusLabel = "yes (encrypted at rest)";
+        } else if (!clearAuth) {
+          const existing = await getMcpServerByAlias(env.DB, alias);
+          if (existing?.encrypted_auth) {
+            encryptionKey = requireEncryptionKey(env);
+            effectiveAuth = await decryptSecret(
+              existing.encrypted_auth,
+              encryptionKey,
+            );
+            preservedEncryptedAuth = existing.encrypted_auth;
+            authStatusLabel = "yes (preserved existing encrypted credential)";
+          }
+        }
 
         const { tools, resolvedTransport } = await discoverRemoteMcp(
           url,
-          hasAuth ? trimmedAuth : undefined,
+          effectiveAuth,
           transport,
         );
 
         const encryptedAuth =
-          hasAuth && trimmedAuth && encryptionKey
+          hasNewAuth && trimmedAuth && encryptionKey
             ? await encryptSecret(trimmedAuth, encryptionKey)
-            : null;
+            : preservedEncryptedAuth;
 
         await upsertMcpServer(env.DB, {
           alias,
@@ -106,7 +143,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           `Connected MCP server '${alias}' successfully.`,
           `URL: ${url}`,
           `Resolved Transport: ${resolvedTransport}`,
-          `Auth Configured: ${hasAuth ? "yes (encrypted at rest)" : "no"}`,
+          `Auth Configured: ${authStatusLabel}`,
           `Discovered Tools (${tools.length}):`,
           toolLines,
         ].join("\n");
@@ -115,12 +152,18 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [{ type: "text" as const, text: responseText }],
         };
       } catch (error) {
+        const safeMessage = getSafeErrorMessage(error, [
+          env.SECRET_SLUG,
+          env.ENCRYPTION_KEY,
+          trimmedAuth,
+          effectiveAuth,
+        ]);
         return {
           isError: true,
           content: [
             {
               type: "text" as const,
-              text: `Failed to connect MCP '${alias}': ${getErrorMessage(error)}`,
+              text: `Failed to connect MCP '${alias}': ${safeMessage}`,
             },
           ],
         };
@@ -184,12 +227,16 @@ export function createMasterMcpServer(env: Env): McpServer {
           ],
         };
       } catch (error) {
+        const safeMessage = getSafeErrorMessage(error, [
+          env.SECRET_SLUG,
+          env.ENCRYPTION_KEY,
+        ]);
         return {
           isError: true,
           content: [
             {
               type: "text" as const,
-              text: `Failed to list connected MCP servers: ${getErrorMessage(error)}`,
+              text: `Failed to list connected MCP servers: ${safeMessage}`,
             },
           ],
         };
@@ -215,6 +262,7 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
     async ({ alias, toolName, args }) => {
       const startTime = Date.now();
+      let decryptedAuth: string | undefined;
 
       try {
         const record = await getMcpServerByAlias(env.DB, alias);
@@ -230,7 +278,6 @@ export function createMasterMcpServer(env: Env): McpServer {
           };
         }
 
-        let decryptedAuth: string | undefined;
         if (record.encrypted_auth) {
           const encryptionKey = requireEncryptionKey(env);
           decryptedAuth = await decryptSecret(
@@ -247,11 +294,19 @@ export function createMasterMcpServer(env: Env): McpServer {
           args,
         });
 
+        const safeRawText = result.isError
+          ? redactSensitiveText(result.rawText, [
+              env.SECRET_SLUG,
+              env.ENCRYPTION_KEY,
+              decryptedAuth,
+            ])
+          : result.rawText;
+
         const offloadResult = await offloadLargeOutputIfNeeded(
           env.STORAGE,
           alias,
           toolName,
-          result.rawText,
+          safeRawText,
         );
 
         const responseText = offloadResult.offloaded
@@ -272,14 +327,18 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [{ type: "text" as const, text: responseText }],
         };
       } catch (error) {
-        const message = getErrorMessage(error);
+        const safeMessage = getSafeErrorMessage(error, [
+          env.SECRET_SLUG,
+          env.ENCRYPTION_KEY,
+          decryptedAuth,
+        ]);
         await logToolExecution(env.DB, {
           alias,
           tool_name: toolName,
           status: "error",
           duration_ms: Date.now() - startTime,
           r2_output_key: null,
-          error_message: message.slice(0, 500),
+          error_message: safeMessage.slice(0, 500),
         });
 
         return {
@@ -287,7 +346,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [
             {
               type: "text" as const,
-              text: `Failed to execute tool '${toolName}' on MCP '${alias}': ${message}`,
+              text: `Failed to execute tool '${toolName}' on MCP '${alias}': ${safeMessage}`,
             },
           ],
         };
@@ -329,12 +388,16 @@ export function createMasterMcpServer(env: Env): McpServer {
           ],
         };
       } catch (error) {
+        const safeMessage = getSafeErrorMessage(error, [
+          env.SECRET_SLUG,
+          env.ENCRYPTION_KEY,
+        ]);
         return {
           isError: true,
           content: [
             {
               type: "text" as const,
-              text: `Failed to disconnect MCP '${alias}': ${getErrorMessage(error)}`,
+              text: `Failed to disconnect MCP '${alias}': ${safeMessage}`,
             },
           ],
         };
@@ -384,12 +447,16 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [{ type: "text" as const, text: header }],
         };
       } catch (error) {
+        const safeMessage = getSafeErrorMessage(error, [
+          env.SECRET_SLUG,
+          env.ENCRYPTION_KEY,
+        ]);
         return {
           isError: true,
           content: [
             {
               type: "text" as const,
-              text: `Failed to read R2 output '${key}': ${getErrorMessage(error)}`,
+              text: `Failed to read R2 output '${key}': ${safeMessage}`,
             },
           ],
         };
