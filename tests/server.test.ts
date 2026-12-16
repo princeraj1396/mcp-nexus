@@ -1,0 +1,356 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Env, McpServerRecord } from "../src/types";
+
+vi.mock("../src/proxy/client", () => ({
+  discoverRemoteMcp: vi.fn(),
+  executeRemoteTool: vi.fn(),
+}));
+
+import { discoverRemoteMcp, executeRemoteTool } from "../src/proxy/client";
+import { createMasterMcpServer } from "../src/server";
+import { LARGE_OUTPUT_THRESHOLD } from "../src/storage/r2";
+
+function createInMemoryEnv() {
+  const servers = new Map<string, McpServerRecord>();
+  const logs: Array<Record<string, unknown>> = [];
+  const r2Store = new Map<string, { value: string; metadata?: Record<string, string> }>();
+  let nextId = 1;
+
+  const db = {
+    prepare(sql: string) {
+      let bound: unknown[] = [];
+      const stmt = {
+        bind(...args: unknown[]) {
+          bound = args;
+          return stmt;
+        },
+        async run() {
+          if (sql.includes("INSERT INTO mcp_servers")) {
+            const [alias, url, transport_type, encrypted_auth, tools_cache] =
+              bound as [string, string, McpServerRecord["transport_type"], string | null, string];
+            const existing = servers.get(alias);
+            servers.set(alias, {
+              id: existing?.id ?? nextId++,
+              alias,
+              url,
+              transport_type,
+              encrypted_auth,
+              tools_cache,
+              status: "active",
+              created_at: existing?.created_at ?? "2026-12-17 00:00:00",
+              updated_at: "2026-12-17 00:00:01",
+            });
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("DELETE FROM mcp_servers")) {
+            const [alias] = bound as [string];
+            const existed = servers.delete(alias);
+            return { success: true, meta: { changes: existed ? 1 : 0 } };
+          }
+          if (sql.includes("INSERT INTO execution_logs")) {
+            const [alias, tool_name, status, duration_ms, r2_output_key, error_message] =
+              bound;
+            logs.push({
+              alias,
+              tool_name,
+              status,
+              duration_ms,
+              r2_output_key,
+              error_message,
+            });
+            return { success: true, meta: { changes: 1 } };
+          }
+          return { success: true, meta: { changes: 0 } };
+        },
+        async first() {
+          if (sql.includes("SELECT * FROM mcp_servers")) {
+            const [alias] = bound as [string];
+            return servers.get(alias) ?? null;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes("FROM mcp_servers")) {
+            const results = Array.from(servers.values())
+              .sort((a, b) => a.alias.localeCompare(b.alias))
+              .map((row) => ({
+                id: row.id,
+                alias: row.alias,
+                url: row.url,
+                transport_type: row.transport_type,
+                has_auth: row.encrypted_auth ? 1 : 0,
+                tools_cache: row.tools_cache,
+                status: row.status,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+              }));
+            return { results };
+          }
+          return { results: [] };
+        },
+      };
+      return stmt;
+    },
+  } as unknown as D1Database;
+
+  const storage = {
+    async put(
+      key: string,
+      value: string,
+      options?: { customMetadata?: Record<string, string> },
+    ) {
+      r2Store.set(key, { value, metadata: options?.customMetadata });
+    },
+    async get(key: string) {
+      const entry = r2Store.get(key);
+      if (!entry) return null;
+      return {
+        size: entry.value.length,
+        text: async () => entry.value,
+        body: { cancel: vi.fn().mockResolvedValue(undefined) },
+      };
+    },
+  } as unknown as R2Bucket;
+
+  const env: Env = {
+    DB: db,
+    STORAGE: storage,
+    SECRET_SLUG: "ultra-secret-slug-999",
+    ENCRYPTION_KEY: "master-encryption-key-abc",
+  };
+
+  return { env, servers, logs, r2Store };
+}
+
+async function connectTestClient(env: Env) {
+  const server = createMasterMcpServer(env);
+  const client = new Client({ name: "test-client", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await server.close();
+    },
+  };
+}
+
+function getText(result: Awaited<ReturnType<Client["callTool"]>>): string {
+  const content = result.content as Array<{ type: string; text?: string }>;
+  return content.map((c) => c.text ?? "").join("\n");
+}
+
+describe("Master MCP Server meta-tools", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("connect_mcp encrypts auth, preserves it on reconnect, clears it when clearAuth=true, and redacts errors", async () => {
+    const { env, servers } = createInMemoryEnv();
+    const { client, close } = await connectTestClient(env);
+
+    vi.mocked(discoverRemoteMcp).mockResolvedValue({
+      resolvedTransport: "streamable-http",
+      tools: [
+        {
+          name: "list_repos",
+          description: "List repos",
+          inputSchema: { type: "object", properties: { org: { type: "string" } } },
+        },
+      ],
+    });
+
+    try {
+      const first = await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "github",
+          url: "https://mcp.github.example/mcp",
+          authHeader: "Bearer ghp_supersecret123",
+        },
+      });
+      expect(first.isError).toBeFalsy();
+      expect(getText(first)).toContain("yes (encrypted at rest)");
+      expect(getText(first)).not.toContain("ghp_supersecret123");
+
+      const savedEncrypted = servers.get("github")?.encrypted_auth;
+      expect(savedEncrypted).toBeTruthy();
+      expect(savedEncrypted).not.toContain("ghp_supersecret123");
+
+      // Reconnect without authHeader -> preserves credential
+      const reconnect = await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "github",
+          url: "https://mcp.github.example/mcp",
+        },
+      });
+      expect(getText(reconnect)).toContain(
+        "yes (preserved existing encrypted credential)",
+      );
+      expect(vi.mocked(discoverRemoteMcp)).toHaveBeenLastCalledWith(
+        "https://mcp.github.example/mcp",
+        "Bearer ghp_supersecret123",
+        "auto",
+      );
+      expect(servers.get("github")?.encrypted_auth).toBe(savedEncrypted);
+
+      // Reconnect with clearAuth=true -> clears credential
+      const cleared = await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "github",
+          url: "https://mcp.github.example/mcp",
+          clearAuth: true,
+        },
+      });
+      expect(getText(cleared)).toContain("Auth Configured: no");
+      expect(servers.get("github")?.encrypted_auth).toBeNull();
+
+      // Remote failure echoing token -> redacted
+      vi.mocked(discoverRemoteMcp).mockRejectedValueOnce(
+        new Error("Upstream rejected Bearer ghp_leaked999 on ultra-secret-slug-999"),
+      );
+      const failed = await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "bad",
+          url: "https://mcp.bad.example/mcp",
+          authHeader: "Bearer ghp_leaked999",
+        },
+      });
+      expect(failed.isError).toBe(true);
+      const errText = getText(failed);
+      expect(errText).not.toContain("ghp_leaked999");
+      expect(errText).not.toContain("ultra-secret-slug-999");
+      expect(errText).toContain("[REDACTED]");
+    } finally {
+      await close();
+    }
+  });
+
+  it("list_mcps supports full, compact (includeSchemas=false), single-alias, and unknown-alias error", async () => {
+    const { env } = createInMemoryEnv();
+    const { client, close } = await connectTestClient(env);
+
+    vi.mocked(discoverRemoteMcp).mockResolvedValue({
+      resolvedTransport: "streamable-http",
+      tools: [
+        {
+          name: "search",
+          description: "Search items",
+          inputSchema: { type: "object", properties: { q: { type: "string" } } },
+        },
+      ],
+    });
+
+    try {
+      const emptyRes = await client.callTool({ name: "list_mcps", arguments: {} });
+      expect(emptyRes.isError).toBeFalsy();
+      expect(getText(emptyRes)).toContain("No remote MCP servers are currently connected");
+
+      await client.callTool({
+        name: "connect_mcp",
+        arguments: { alias: "alpha", url: "https://alpha.example/mcp" },
+      });
+      await client.callTool({
+        name: "connect_mcp",
+        arguments: { alias: "beta", url: "https://beta.example/mcp" },
+      });
+
+      const full = await client.callTool({ name: "list_mcps", arguments: {} });
+      expect(getText(full)).toContain("### alpha");
+      expect(getText(full)).toContain("### beta");
+      expect(getText(full)).toContain("inputSchema:");
+
+      const compact = await client.callTool({
+        name: "list_mcps",
+        arguments: { includeSchemas: false },
+      });
+      expect(getText(compact)).toContain("compact mode");
+      expect(getText(compact)).not.toContain("inputSchema:");
+
+      const filtered = await client.callTool({
+        name: "list_mcps",
+        arguments: { alias: "alpha" },
+      });
+      expect(getText(filtered)).toContain("### alpha");
+      expect(getText(filtered)).not.toContain("### beta");
+
+      const missing = await client.callTool({
+        name: "list_mcps",
+        arguments: { alias: "does-not-exist" },
+      });
+      expect(missing.isError).toBe(true);
+      expect(getText(missing)).toContain("not found");
+    } finally {
+      await close();
+    }
+  });
+
+  it("call_tool redacts oversized isError payloads before R2 offload and read_r2_output reads chunks", async () => {
+    const { env, logs, r2Store } = createInMemoryEnv();
+    const { client, close } = await connectTestClient(env);
+
+    vi.mocked(discoverRemoteMcp).mockResolvedValue({
+      resolvedTransport: "streamable-http",
+      tools: [{ name: "dump", description: "Dump", inputSchema: { type: "object" } }],
+    });
+
+    try {
+      await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "github",
+          url: "https://mcp.github.example/mcp",
+          authHeader: "Bearer secret_live_tok_9876",
+        },
+      });
+
+      const hugeErr =
+        `Failed with Bearer secret_live_tok_9876 ` +
+        "Z".repeat(LARGE_OUTPUT_THRESHOLD + 200);
+      vi.mocked(executeRemoteTool).mockResolvedValueOnce({
+        content: [{ type: "text", text: hugeErr }],
+        isError: true,
+        rawText: hugeErr,
+      });
+
+      const callRes = await client.callTool({
+        name: "call_tool",
+        arguments: { alias: "github", toolName: "dump", args: {} },
+      });
+
+      expect(callRes.isError).toBe(true);
+      const callText = getText(callRes);
+      expect(callText).toContain("[Output Offloaded to R2]");
+      expect(callText).not.toContain("secret_live_tok_9876");
+      expect(logs).toHaveLength(1);
+      expect(logs[0].status).toBe("error");
+      expect(String(logs[0].error_message)).not.toContain("secret_live_tok_9876");
+
+      const r2Key = String(logs[0].r2_output_key);
+      expect(r2Store.get(r2Key)?.value).not.toContain("secret_live_tok_9876");
+
+      const readRes = await client.callTool({
+        name: "read_r2_output",
+        arguments: { key: r2Key, offset: 0, limit: 100 },
+      });
+      expect(readRes.isError).toBeFalsy();
+      expect(getText(readRes)).toContain("[REDACTED]");
+
+      const disconnectRes = await client.callTool({
+        name: "disconnect_mcp",
+        arguments: { alias: "github" },
+      });
+      expect(disconnectRes.isError).toBeFalsy();
+      expect(getText(disconnectRes)).toContain("Disconnected and removed");
+    } finally {
+      await close();
+    }
+  });
+});
