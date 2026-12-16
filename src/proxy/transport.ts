@@ -47,6 +47,65 @@ function isPrivateIpv4(hostname: string): boolean {
   return false;
 }
 
+function extractMappedIpv4FromIpv6(normalizedHost: string): string | null {
+  if (!normalizedHost.startsWith("::ffff:")) {
+    return null;
+  }
+
+  const suffix = normalizedHost.slice("::ffff:".length);
+  if (suffix.includes(".")) {
+    return suffix;
+  }
+
+  // WHATWG URL normalizes ::ffff:a.b.c.d into hex form ::ffff:XXYY:ZZWW
+  const hexMatch = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(suffix);
+  if (!hexMatch) {
+    return null;
+  }
+
+  const high = Number.parseInt(hexMatch[1], 16);
+  const low = Number.parseInt(hexMatch[2], 16);
+  const a = (high >> 8) & 0xff;
+  const b = high & 0xff;
+  const c = (low >> 8) & 0xff;
+  const d = low & 0xff;
+  return `${a}.${b}.${c}.${d}`;
+}
+
+function isBlockedIpv6(normalizedHost: string): boolean {
+  if (!normalizedHost.includes(":")) {
+    return false;
+  }
+
+  // Loopback (::1) and unspecified (:: / 0:0:0:0:0:0:0:0)
+  if (
+    normalizedHost === "::1" ||
+    normalizedHost === "::" ||
+    /^0(:0)+$/.test(normalizedHost) ||
+    /^0(:0)+:1$/.test(normalizedHost)
+  ) {
+    return true;
+  }
+
+  // Unique Local Addresses (fc00::/7 -> fc00:: to fdff::)
+  if (/^f[cd][0-9a-f]{0,2}:/i.test(normalizedHost)) {
+    return true;
+  }
+
+  // Link-Local Addresses (fe80::/10 -> fe80:: to febf::)
+  if (/^fe[89ab][0-9a-f]:/i.test(normalizedHost)) {
+    return true;
+  }
+
+  // IPv4-mapped IPv6 addresses (::ffff:a.b.c.d or ::ffff:xxyy:zzww)
+  const mappedIpv4 = extractMappedIpv4FromIpv6(normalizedHost);
+  if (mappedIpv4 && isPrivateIpv4(mappedIpv4)) {
+    return true;
+  }
+
+  return false;
+}
+
 export function validateRemoteMcpUrl(rawUrl: string): URL {
   let parsed: URL;
   try {
@@ -73,16 +132,12 @@ export function validateRemoteMcpUrl(rawUrl: string): URL {
     normalizedHost.endsWith(".local") ||
     normalizedHost === "127.0.0.1" ||
     normalizedHost === "0.0.0.0" ||
-    normalizedHost === "::1" ||
     rawHost === "[::1]" ||
-    normalizedHost.startsWith("::ffff:127.") ||
-    normalizedHost.startsWith("::ffff:10.") ||
-    normalizedHost.startsWith("::ffff:192.168.") ||
-    normalizedHost.startsWith("::ffff:169.254.") ||
-    isPrivateIpv4(normalizedHost)
+    isPrivateIpv4(normalizedHost) ||
+    isBlockedIpv6(normalizedHost)
   ) {
     throw new Error(
-      `Blocked remote MCP URL target "${parsed.hostname}": localhost, .local, and private network addresses are not permitted.`,
+      `Blocked remote MCP URL target "${parsed.hostname}": localhost, .local, and private/loopback network addresses are not permitted.`,
     );
   }
 

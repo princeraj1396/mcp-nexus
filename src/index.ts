@@ -34,8 +34,41 @@ async function handleMcpRequest(c: Context<{ Bindings: Env }>): Promise<Response
     sessionIdGenerator: undefined,
   });
 
-  await server.connect(transport);
-  return transport.handleRequest(c.req.raw);
+  const cleanup = async (): Promise<void> => {
+    try {
+      await transport.close();
+    } catch {
+      // Ignore transport cleanup errors
+    }
+    try {
+      await server.close();
+    } catch {
+      // Ignore server cleanup errors
+    }
+  };
+
+  try {
+    await server.connect(transport);
+    const response = await transport.handleRequest(c.req.raw);
+    const contentType = response.headers.get("content-type") ?? "";
+
+    if (contentType.includes("text/event-stream")) {
+      c.req.raw.signal.addEventListener(
+        "abort",
+        () => {
+          void cleanup();
+        },
+        { once: true },
+      );
+    } else {
+      await cleanup();
+    }
+
+    return response;
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
 }
 
 // Mount stateless Master MCP Server on both Streamable HTTP and SSE paths

@@ -6,6 +6,7 @@ const PREVIEW_LENGTH = 2000;
 const DEFAULT_READ_LIMIT = 12000;
 const MAX_READ_LIMIT = 15000;
 const OUTPUTS_PREFIX = "outputs/";
+const SAFE_OUTPUT_KEY_REGEX = /^outputs\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/;
 
 function sanitizeKeySegment(segment: string): string {
   const cleaned = segment
@@ -18,16 +19,23 @@ function sanitizeKeySegment(segment: string): string {
 }
 
 function validateOutputKey(key: string): void {
+  let decodedKey = key;
+  try {
+    decodedKey = decodeURIComponent(key);
+  } catch {
+    throw new Error(`Invalid R2 object key "${key}": malformed percent-encoding.`);
+  }
+
   if (
     !key ||
-    !key.startsWith(OUTPUTS_PREFIX) ||
-    key.length <= OUTPUTS_PREFIX.length ||
+    !SAFE_OUTPUT_KEY_REGEX.test(key) ||
+    !SAFE_OUTPUT_KEY_REGEX.test(decodedKey) ||
     key.includes("..") ||
-    key.includes("\\") ||
-    key.includes("\0")
+    decodedKey.includes("..") ||
+    key.includes("%")
   ) {
     throw new Error(
-      `Invalid R2 object key "${key}". Key must start with "${OUTPUTS_PREFIX}" and must not contain path traversal segments.`,
+      `Invalid R2 object key "${key}". Key must start with "${OUTPUTS_PREFIX}" and contain only safe filename characters without traversal sequences.`,
     );
   }
 }
@@ -48,7 +56,8 @@ export async function offloadLargeOutputIfNeeded(
 
   const safeAlias = sanitizeKeySegment(alias);
   const safeToolName = sanitizeKeySegment(toolName);
-  const key = `${OUTPUTS_PREFIX}${Date.now()}-${safeAlias}-${safeToolName}.txt`;
+  const uniqueSuffix = crypto.randomUUID().slice(0, 8);
+  const key = `${OUTPUTS_PREFIX}${Date.now()}-${safeAlias}-${safeToolName}-${uniqueSuffix}.txt`;
 
   await bucket.put(key, rawText, {
     httpMetadata: {

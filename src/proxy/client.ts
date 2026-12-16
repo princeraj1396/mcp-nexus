@@ -10,19 +10,35 @@ import {
   type ResolvedTransport,
 } from "./transport";
 
+function safeJsonStringify(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? "";
+  } catch {
+    return String(value);
+  }
+}
+
 function serializeToolContent(content: unknown): string {
   if (Array.isArray(content)) {
     return content
       .map((item) => {
-        if (
-          typeof item === "object" &&
-          item !== null &&
-          (item as Record<string, unknown>).type === "text" &&
-          typeof (item as Record<string, unknown>).text === "string"
-        ) {
-          return (item as { text: string }).text;
+        if (typeof item === "object" && item !== null) {
+          const record = item as Record<string, unknown>;
+          if (record.type === "text" && typeof record.text === "string") {
+            return record.text;
+          }
+          if (
+            record.type === "resource" &&
+            typeof record.resource === "object" &&
+            record.resource !== null
+          ) {
+            const res = record.resource as Record<string, unknown>;
+            if (typeof res.text === "string") {
+              return res.text;
+            }
+          }
         }
-        return JSON.stringify(item);
+        return safeJsonStringify(item);
       })
       .join("\n");
   }
@@ -31,7 +47,7 @@ function serializeToolContent(content: unknown): string {
     return content;
   }
 
-  return JSON.stringify(content ?? "");
+  return safeJsonStringify(content ?? "");
 }
 
 export async function discoverRemoteMcp(
