@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | **Compute & Runtime** | Cloudflare Workers (V8 Isolate, ES Modules) | Edge-deployed, serverless, Cloudflare Free Tier compatible, zero server maintenance |
 | **HTTP Framework** | `hono` | Ultra-lightweight, Web-Standard router and middleware designed for Cloudflare Workers |
-| **MCP Protocol & Agent SDK** | `@modelcontextprotocol/sdk` & Cloudflare `agents` SDK | Standard MCP protocol types, `McpAgent`, and dual-transport support (Streamable HTTP + SSE) |
+| **MCP Protocol SDK** | `@modelcontextprotocol/sdk` | Official MCP `McpServer`, `Client`, `WebStandardStreamableHTTPServerTransport`, `StreamableHTTPClientTransport`, and `SSEClientTransport` |
 | **Runtime Validation** | `zod` | Strict schema validation for all 5 Master MCP meta-tool inputs and remote payloads |
 | **Relational Database** | Cloudflare D1 (`env.DB`) | Serverless SQLite database storing `mcp_servers` (registry + cached tools) and `execution_logs` |
 | **Object Storage** | Cloudflare R2 (`env.STORAGE`) | Cost-effective edge object storage for offloading large (>15,000-char) remote tool outputs |

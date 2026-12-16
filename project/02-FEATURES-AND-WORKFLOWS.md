@@ -44,7 +44,7 @@
   - Auto-detects remote transport (tries Streamable HTTP first, falls back to SSE).
   - Performs MCP handshake and retrieves `tools/list`.
   - Encrypts `authHeader` via AES-256-GCM before persisting.
-  - Upserts server metadata, detected transport, encrypted auth header, and cached `tools_json` into D1 (`mcp_servers`).
+  - Upserts server metadata, detected `transport_type`, `encrypted_auth`, and cached `tools_cache` into D1 (`mcp_servers`).
 - **Output:** Connection confirmation, detected transport type, and discovered tool catalog (never echoes `authHeader`).
 
 #### 2. `list_mcps()`
@@ -63,7 +63,7 @@
   - `args` (`Record<string, unknown>`, optional): Tool arguments object (defaults to `{}`).
 - **Behavior:**
   - Loads server config from D1 `mcp_servers`.
-  - Decrypts `auth_header_encrypted` in memory for the outbound request only.
+  - Decrypts `encrypted_auth` in memory for the outbound request only.
   - Proxies `tools/call` to the remote MCP server using its recorded transport.
   - Logs execution metadata (alias, tool name, status, duration in ms, optional R2 key, sanitized error message) into D1 `execution_logs`.
   - Checks serialized output length and offloads to R2 if >15,000 characters.

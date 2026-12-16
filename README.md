@@ -58,7 +58,7 @@ AI Agent (Claude, Cursor, Windsurf, Cline, Open-WebUI, n8n, Custom)
 ## Tech Stack
 
 - **Runtime:** Cloudflare Workers (V8 Isolate, ES Modules, Web Standard APIs only)
-- **Framework & SDKs:** `hono`, `@modelcontextprotocol/sdk`, Cloudflare `agents` SDK (`McpAgent`), `zod`
+- **Framework & SDKs:** `hono`, `@modelcontextprotocol/sdk` (`McpServer`, `WebStandardStreamableHTTPServerTransport`), `zod`
 - **Storage:** Cloudflare D1 (`DB`) & Cloudflare R2 (`STORAGE`)
 - **Security:** `crypto.subtle` (AES-256-GCM + constant-time secret comparison)
 - **Language & CLI:** TypeScript (strict mode), Wrangler CLI
@@ -82,7 +82,7 @@ npm install
 ### 2. Provision D1 & R2
 ```bash
 npx wrangler d1 create mcp-nexus-db
-npx wrangler r2 bucket create mcp-nexus-outputs
+npx wrangler r2 bucket create mcp-nexus-storage
 ```
 Update `wrangler.toml` with the returned `database_id` (`binding = "DB"`) and bucket name (`binding = "STORAGE"`).
 

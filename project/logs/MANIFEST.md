@@ -10,3 +10,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `phase-04-security-storage.md` | File | Phase 4 | Phase 4 completion log for `src/utils/crypto.ts`, `src/storage/d1.ts`, and `src/storage/r2.ts` |
 | `phase-05-proxy-transport.md` | File | Phase 5 | Phase 5 completion log for `src/proxy/transport.ts` and `src/proxy/client.ts` |
 | `phase-06-server-gateway.md` | File | Phase 6 | Phase 6 completion log for `src/server.ts` and `src/index.ts` |
+| `audit-forensic-remediation.md` | File | Audit | Forensic audit remediation log for security, cleanup, and doc drift fixes |

@@ -70,7 +70,7 @@ Registers or updates a remote MCP server, auto-detects its transport, fetches it
   1. Runs dual-transport auto-detection (`src/proxy/transport.ts`) against `url` (passing `authHeader` if provided).
   2. Performs MCP `initialize` + `tools/list` via `src/proxy/client.ts`.
   3. If `authHeader` is provided, encrypts it with AES-GCM using `env.ENCRYPTION_KEY` (`src/utils/crypto.ts`).
-  4. Upserts the server record (alias, URL, detected transport, encrypted auth header, cached `tools_json`, timestamps) in D1 `mcp_servers`.
+  4. Upserts the server record (`alias`, `url`, `transport_type`, `encrypted_auth`, `tools_cache`, `status`, timestamps) in D1 `mcp_servers`.
 - **Returns:** Registered `alias`, detected `transport`, tool count, and a concise list of discovered tool names and descriptions. Never echoes `authHeader`.
 
 ### 2) `list_mcps()`
@@ -91,8 +91,8 @@ Proxies a tool execution request to a registered remote MCP server, logs executi
   - `args` (`Record<string, unknown>`, optional): JSON arguments object passed to the remote tool (defaults to `{}`).
 - **Behavior:**
   1. Looks up `alias` in D1 `mcp_servers`. If missing, returns a structured MCP error.
-  2. Decrypts `auth_header_encrypted` in memory if present.
-  3. Connects to the remote MCP using the stored `transport` (re-probing if necessary) and invokes `tools/call`.
+  2. Decrypts `encrypted_auth` in memory if present.
+  3. Connects to the remote MCP using the stored `transport_type` (re-probing if necessary) and invokes `tools/call`.
   4. Serializes the remote tool output and checks its length:
      - **<= 15,000 characters:** Returns the output directly.
      - **> 15,000 characters:** Stores the full payload in Cloudflare R2 (`env.STORAGE`) under a unique key, and returns a concise truncated preview + total character count + exact R2 `key` with a hint to call `read_r2_output(key)`.
@@ -168,7 +168,7 @@ connect_mcp(alias, url, authHeader?)
                         (include HTTP status / reason, never auth secrets)
 ```
 
-Once detected, the transport mode (`streamable-http` or `sse`) is persisted in D1 `mcp_servers.transport` so `call_tool` uses the right protocol immediately without re-probing on every call.
+Once detected, the transport mode (`streamable-http` or `sse`) is persisted in D1 `mcp_servers.transport_type` so `call_tool` uses the right protocol immediately without re-probing on every call.
 
 ---
 
@@ -181,13 +181,15 @@ Stores registered remote MCP servers, encrypted credentials, and cached tool sch
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
-| `alias` | `TEXT` | `PRIMARY KEY` | Unique human-readable server alias (e.g., `gitea`, `github`) |
+| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Auto-increment row ID |
+| `alias` | `TEXT` | `UNIQUE NOT NULL` | Unique human-readable server alias (e.g., `gitea`, `github`) |
 | `url` | `TEXT` | `NOT NULL` | Remote MCP endpoint URL |
-| `transport` | `TEXT` | `NOT NULL` | Detected transport: `'streamable-http'` or `'sse'` |
-| `auth_header_encrypted` | `TEXT` | `NULL` | Base64-encoded AES-GCM payload (`iv` + `ciphertext`) or `NULL` if unauthenticated |
-| `tools_json` | `TEXT` | `NOT NULL` | JSON-serialized array of cached MCP tool schemas |
-| `created_at` | `TEXT` | `NOT NULL` | ISO-8601 creation timestamp |
-| `updated_at` | `TEXT` | `NOT NULL` | ISO-8601 last update timestamp |
+| `transport_type` | `TEXT` | `NOT NULL DEFAULT 'auto'` | Detected transport: `'streamable-http'`, `'sse'`, or `'auto'` |
+| `encrypted_auth` | `TEXT` | `NULL` | Base64-encoded AES-GCM payload (`<base64_iv>:<base64_ciphertext>`) or `NULL` if unauthenticated |
+| `tools_cache` | `TEXT` | `NOT NULL DEFAULT '[]'` | JSON-serialized array of cached MCP tool schemas |
+| `status` | `TEXT` | `NOT NULL DEFAULT 'active'` | Server lifecycle state (`'active'`) |
+| `created_at` | `TEXT` | `NOT NULL DEFAULT (datetime('now'))` | SQLite UTC creation timestamp |
+| `updated_at` | `TEXT` | `NOT NULL DEFAULT (datetime('now'))` | SQLite UTC last update timestamp |
 
 ### Table: `execution_logs`
 Records every `call_tool` execution for observability, debugging, and R2 traceability.
@@ -195,18 +197,18 @@ Records every `call_tool` execution for observability, debugging, and R2 traceab
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Sequential log entry ID |
-| `server_alias` | `TEXT` | `NOT NULL` | Target MCP server alias |
+| `alias` | `TEXT` | `NOT NULL` | Target MCP server alias |
 | `tool_name` | `TEXT` | `NOT NULL` | Executed remote tool name |
 | `status` | `TEXT` | `NOT NULL` | Execution outcome: `'success'` or `'error'` |
-| `duration_ms` | `INTEGER` | `NOT NULL` | End-to-end execution latency in milliseconds |
+| `duration_ms` | `INTEGER` | `NULL` | End-to-end execution latency in milliseconds |
 | `r2_output_key` | `TEXT` | `NULL` | R2 object key when output exceeded 15,000 chars, else `NULL` |
 | `error_message` | `TEXT` | `NULL` | Sanitized error description on failure, else `NULL` |
-| `created_at` | `TEXT` | `NOT NULL` | ISO-8601 execution timestamp |
+| `created_at` | `TEXT` | `NOT NULL DEFAULT (datetime('now'))` | SQLite UTC execution timestamp |
 
 ---
 
 ## 5. Security & Large-Payload Design
 
 - **Secret URL Routing:** Every MCP route lives under `/:secret/*`. Constant-time comparison against `env.SECRET_SLUG` prevents unauthorized discovery or brute-force timing attacks without requiring OAuth UI flows.
-- **AES-GCM Credential Encryption:** `env.ENCRYPTION_KEY` derives or imports a 256-bit AES-GCM `CryptoKey` via `crypto.subtle`. Each encryption generates a fresh 96-bit (12-byte) IV prepended to the ciphertext and stored as Base64 in `mcp_servers.auth_header_encrypted`.
+- **AES-GCM Credential Encryption:** `env.ENCRYPTION_KEY` derives a 256-bit AES-GCM `CryptoKey` via `SHA-256` and `crypto.subtle.importKey`. Each encryption generates a fresh 96-bit (12-byte) IV stored as `<base64_iv>:<base64_ciphertext>` in `mcp_servers.encrypted_auth`.
 - **R2 Offloading Threshold (15,000 chars):** Prevents massive remote tool responses (e.g., full repo trees, large logs, raw HTML dumps) from overflowing an AI agent's context window while keeping the complete output accessible on demand through `read_r2_output(key)`.

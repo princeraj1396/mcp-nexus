@@ -15,7 +15,7 @@ This document defines mandatory engineering, security, storage, code-style, and 
 ## 1. Runtime & Platform Constraints
 
 - **Target Runtime:** Cloudflare Workers (ES Modules format only).
-- **Zero Node.js Built-ins:** Never import or rely on Node.js core modules (`fs`, `net`, `http`, `https`, `crypto`, `path`, `child_process`, `stream`, `buffer`, etc.) or `nodejs_compat` workarounds.
+- **Zero Node.js Built-ins in `src/`:** Never import or rely on Node.js core modules (`fs`, `net`, `http`, `https`, `crypto`, `path`, `child_process`, `stream`, `buffer`, etc.) anywhere in `src/` (even though `wrangler.toml` enables `nodejs_compat` for SDK runtime compatibility).
 - **Web Standard APIs Only:** Use standard Web APIs (`fetch`, `Request`, `Response`, `Headers`, `URL`, `TextEncoder`, `TextDecoder`, `ReadableStream`, `TransformStream`, `crypto.subtle`, `crypto.getRandomValues`).
 - **Stateless Worker Execution:** Do not rely on in-memory globals for cross-request persistence; persist all durable state in Cloudflare D1 (`env.DB`) and Cloudflare R2 (`env.STORAGE`).
 
