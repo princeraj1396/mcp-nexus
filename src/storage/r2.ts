@@ -1,6 +1,7 @@
 // Cloudflare R2 handler for offloading large tool outputs
 
 export const LARGE_OUTPUT_THRESHOLD = 15000;
+export const MAX_R2_READ_BYTES = 10 * 1024 * 1024; // 10 MiB
 
 const PREVIEW_LENGTH = 2000;
 const DEFAULT_READ_LIMIT = 12000;
@@ -63,6 +64,11 @@ export async function offloadLargeOutputIfNeeded(
     httpMetadata: {
       contentType: "text/plain; charset=utf-8",
     },
+    customMetadata: {
+      alias: safeAlias,
+      toolName: safeToolName,
+      charLength: String(rawText.length),
+    },
   });
 
   const preview = rawText.slice(0, PREVIEW_LENGTH);
@@ -103,6 +109,13 @@ export async function readR2Output(
   const object = await bucket.get(key);
   if (object === null) {
     throw new Error(`R2 object not found for key "${key}".`);
+  }
+
+  if (typeof object.size === "number" && object.size > MAX_R2_READ_BYTES) {
+    void object.body?.cancel();
+    throw new Error(
+      `R2 object "${key}" is too large to read safely in Worker memory (${object.size.toLocaleString("en-US")} bytes exceeds ${MAX_R2_READ_BYTES.toLocaleString("en-US")}-byte limit). Inspect it directly in Cloudflare R2 Dashboard.`,
+    );
   }
 
   const fullText = await object.text();

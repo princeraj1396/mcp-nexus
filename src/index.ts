@@ -6,14 +6,44 @@ import { createMasterMcpServer } from "./server";
 import type { Env } from "./types";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
+const MAX_REQUEST_BODY_BYTES = 1_048_576; // 1 MiB
+
+function applySecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "no-referrer");
+
+  const contentType = headers.get("content-type") ?? "";
+  if (!contentType.includes("text/event-stream")) {
+    headers.set("Cache-Control", "no-store");
+  }
+
+  const isNullBodyStatus =
+    response.status === 204 ||
+    response.status === 205 ||
+    response.status === 304;
+
+  return new Response(isNullBodyStatus ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 const app = new Hono<{ Bindings: Env }>();
+
+// Apply baseline security headers to all responses
+app.use("*", async (c, next) => {
+  await next();
+  c.res = applySecurityHeaders(c.res);
+});
 
 // Public health check endpoint
 app.get("/health", (c) => {
   return c.json({ status: "ok", service: "mcp-nexus" });
 });
 
-// Constant-time secret-path validation middleware for all /:secret/* routes
+// Constant-time secret-path validation & body-size guard for all /:secret/* routes
 app.use("/:secret/*", async (c, next) => {
   const configuredSecret = c.env.SECRET_SLUG;
   if (!configuredSecret || configuredSecret.trim().length === 0) {
@@ -23,6 +53,17 @@ app.use("/:secret/*", async (c, next) => {
   const providedSecret = c.req.param("secret") ?? "";
   if (!constantTimeEqual(providedSecret, configuredSecret)) {
     return c.json({ error: "Not found" }, 404);
+  }
+
+  const contentLengthHeader = c.req.header("content-length");
+  if (contentLengthHeader !== undefined) {
+    const declaredLength = Number.parseInt(contentLengthHeader, 10);
+    if (
+      Number.isFinite(declaredLength) &&
+      declaredLength > MAX_REQUEST_BODY_BYTES
+    ) {
+      return c.json({ error: "Payload too large" }, 413);
+    }
   }
 
   await next();
@@ -87,7 +128,9 @@ app.onError((error, c) => {
     c.env.ENCRYPTION_KEY,
   ]);
   console.error("Unhandled mcp-nexus worker error:", safeMessage);
-  return c.json({ error: "Internal server error" }, 500);
+  return applySecurityHeaders(
+    c.json({ error: "Internal server error" }, 500),
+  );
 });
 
 export default app;
