@@ -16,3 +16,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `prod-phase-03-gateway-r2-hardening.md` | File | Prod Phase-03 | HTTP security headers, 1 MiB body-size cap, R2 customMetadata, and 10 MiB R2 read guard |
 | `prod-phase-04-list-mcps-version.md` | File | Prod Phase-04 | Shared `APP_VERSION` constant and context-safe `list_mcps` filtering (`alias`, `includeSchemas`) |
 | `prod-phase-05-tests-ci.md` | File | Prod Phase-05 | Automated Vitest suite (50 tests), `build:check` script, and Gitea Actions CI workflow |
+| `prod-phase-06-docs-readiness.md` | File | Prod Phase-06 | Complete verified `docs/` user & operator guides (17 files) and final pre-deploy readiness |

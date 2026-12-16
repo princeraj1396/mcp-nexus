@@ -1,7 +1,7 @@
 # 005 — Actual Implementation Status Tracker (`mcp-nexus`)
 
 - **Baseline Commit:** `52ef25b8829b355ab0ef8e4c95509e9a8730ceec`
-- **Latest Code Commit:** `e3c716637eee5e6f41c9bfe6cd15ebfd884878b9` (`Phase-05`)
+- **Latest Verified Commit:** `5852299` (`Phase-06` — All 6 Production Phases Complete)
 - **Last Updated:** 2026-12-17
 
 ---
@@ -34,6 +34,7 @@
 | TypeScript strict compilation (`npm run typecheck`) | `tsconfig.json`, `package.json` | Verified passing (`0` errors) |
 | **Automated Vitest unit & integration suite (`50` tests across 6 files)** *(Phase-05)* | `vitest.config.ts`, `tests/*.test.ts`, `package.json` | Verified passing (`50/50` tests, `e3c7166`) |
 | **Gitea Actions CI workflow & `build:check` script** *(Phase-05)* | `.gitea/workflows/ci.yml`, `package.json` | Configured & committed (`e3c7166`) |
+| **Complete verified user & operator documentation (`17` guides)** *(Phase-06)* | `docs/index.md`, `docs/getting-started/*`, `docs/guides/*`, `docs/settings/*`, `docs/workflows/*`, `docs/help/*` | Populated & audited (`c5ce05d`, `5852299`) |
 
 ---
 
@@ -55,11 +56,11 @@
 - **After Phase-05 (`COMPLETED` — `e3c7166`):**
   - Added Vitest (`vitest.config.ts`, `tests/setup.ts`) and 6 test suites (`50/50` passing tests) covering crypto, SSRF/redirects, R2, D1, all 5 meta-tools, and the Hono gateway.
   - Added `"test"` and `"build:check"` (`wrangler deploy --dry-run`) scripts in `package.json` and `.gitea/workflows/ci.yml`.
-- **After Phase-06 (`PENDING`):** Full verified user & operator documentation under `docs/`.
+- **After Phase-06 (`COMPLETED` — `c5ce05d`, `5852299`):**
+  - Populated all 17 user & operator documentation guides under `docs/` strictly matching verified code, scripts, bindings, and security controls.
 
 ---
 
 ## 3. Still Pending / Not Yet Working (Remaining Gap List)
 
-1. **User Documentation (`docs/`):** All guide files under `docs/` are still empty placeholders (`Phase-06`).
-2. **Live Cloudflare Provisioning:** `wrangler.toml` still has `PLACEHOLDER_D1_DATABASE_ID`; D1 database, R2 bucket, and production secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`) have not yet been provisioned on Cloudflare (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md`).
+1. **Live Cloudflare Provisioning (Operator Action Only):** All 6 code, test, CI, and documentation phases (`Phase-01`–`Phase-06`) are complete. Only live Cloudflare account provisioning remains: replace `PLACEHOLDER_D1_DATABASE_ID` in `wrangler.toml` with your created D1 database ID, create the R2 bucket `mcp-nexus-storage`, upload `SECRET_SLUG` and `ENCRYPTION_KEY` via `wrangler secret put`, and run `npm run db:init:remote` + `npm run deploy` (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md` and `docs/getting-started/deployment.md`).
