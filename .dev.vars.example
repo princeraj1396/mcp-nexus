@@ -1,0 +1,3 @@
+# Example environment variables (SECRET_SLUG, ENCRYPTION_KEY)
+SECRET_SLUG=replace-with-your-secret-slug
+ENCRYPTION_KEY=replace-with-your-32-byte-encryption-key
