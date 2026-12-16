@@ -1,6 +1,6 @@
 # AGENTS.md — Engineering Rules for `mcp-nexus`
 
-This document defines mandatory engineering, security, storage, and code-style rules for all AI coding agents and contributors working on **mcp-nexus** (Headless Master MCP Gateway for Cloudflare Workers).
+This document defines mandatory engineering, security, storage, code-style, and documentation rules for all AI coding agents and contributors working on **mcp-nexus** (Headless Master MCP Gateway for Cloudflare Workers).
 
 ---
 
@@ -66,3 +66,37 @@ Do not leak SQL queries into `src/server.ts`, HTTP routing into `src/proxy/`, or
 - **Zod Input Validation:** Validate all 5 Master MCP meta-tool inputs with Zod schemas before execution. Reject malformed URLs, invalid aliases, or missing required fields cleanly.
 - **Structured MCP Error Handling:** Never allow remote server failures, network timeouts, invalid JSON, or missing aliases to crash the Cloudflare Worker. Catch errors at tool boundaries and return structured MCP error responses (`isError: true` with a clear, actionable, secret-free message).
 - **Secrets Hygiene:** Never commit `.dev.vars`, real tokens, or D1 database IDs containing sensitive data. Keep `.dev.vars.example` up to date whenever new environment bindings are introduced.
+
+---
+
+## 6. Documentation, Planning & Knowledge-Base Rules (`notes/`, `project/`, `docs/`)
+
+All AI agents and contributors **must** maintain three distinct, structured documentation directories in Git:
+
+### 6.1 `notes/` — Development-Time Notes, Pre-Change Plans & Phase Logs
+- Dedicated exclusively to development-time notes, planning, pre-change reports, baseline snapshots, and step/phase execution logs.
+- **Plan Before Acting:** Before starting **any** code update, feature addition, refactor, or bug fix, write the implementation plan / report in `notes/` first.
+- **Phase & Implementation Logs:** Maintain step/phase logs recording **when** and **what** update or fix was implemented.
+- **Baseline Records:** Track baseline freezes in `notes/BASELINE/` (e.g., `00_BASELINE_FREEZE.md`).
+
+### 6.2 `project/` — Complete A–Z Internal Project Encyclopedia (Stays in Git)
+- Stays tracked in Git as the single source of truth for all internal engineering, architecture, development, planning, feature, update, and fix details.
+- **Update Immediately With Code:** Every time any code is added, changed, updated, or fixed, immediately update the corresponding Markdown files in `project/` in the same phase/commit — never leave `project/` stale.
+- **Required Granularity (Full Internal Anatomy):**
+  - Every function and its exact responsibility
+  - Every file, where it lives, and what it is used for
+  - How every component, binding, and configuration is set up
+  - Where every piece of business/routing/security/storage logic lives
+  - Which modules/dependencies are used and **why** each was chosen
+  - Where, when, why, and how each module/helper is used across the codebase
+  - Step/phase logs recording **when** and **what** update or fix was implemented
+
+### 6.3 `docs/` — Exact A–Z User & Operator Guidelines (Stays in Git)
+- Stays tracked in Git as the complete A–Z usage guide for users and operators of `mcp-nexus`.
+- **Full Coverage:** Must explain every feature — **why, how, where, and when** it works, plus exact setup, connection, workflow, configuration, troubleshooting, FAQ, and limitation guidelines.
+- **Zero Omissions & Zero Guesswork:** Never omit important real details, and **never** include guessed, assumed, or unverified information. Every command, endpoint, tool parameter, and behavior documented in `docs/` must strictly match real, implemented code.
+
+### 6.4 Mandatory `README.md` & `MANIFEST.md` in Every Folder
+- Every folder and subfolder inside `notes/`, `project/`, and `docs/` **must** contain:
+  1. **`README.md`**: Clearly explains the folder's purpose, why it exists, when it must be used/updated, and instructions for contributors/agents.
+  2. **`MANIFEST.md`**: Lists every subfolder and file inside that folder with its phase and basic description. Always update `MANIFEST.md` whenever files or subfolders are added, renamed, or removed.
