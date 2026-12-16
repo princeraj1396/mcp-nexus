@@ -1,7 +1,7 @@
 # 004 — Error Handling Inventory & Hardening Matrix (`mcp-nexus`)
 
 - **Baseline Commit:** `52ef25b8829b355ab0ef8e4c95509e9a8730ceec`
-- **Latest Applied Code Commit:** `14967896e226ee5bdd98d32b71b6a7cddec1684c` (`Phase-03`)
+- **Latest Applied Code Commit:** `266632082d8d1f8d900af64a83d50099ab2d60c4` (`Phase-04`)
 - **Last Updated:** 2026-12-17
 
 ---
@@ -19,7 +19,8 @@
 | `src/index.ts` | `124-134` | Unhandled Worker exception *(Phase-01 & Phase-03)* | Redacts `SECRET_SLUG`, `ENCRYPTION_KEY`, and auth patterns via `redactSensitiveText` before `console.error`; wraps `500` with `applySecurityHeaders` | HTTP `500` `{ error: "Internal server error" }` |
 | `src/utils/crypto.ts` | `119-151` | Sensitive token / secret echoed in error strings *(Phase-01)* | `redactSensitiveText` replaces literal secrets & `Bearer`/`Basic`/`Token`/`Authorization` patterns with `[REDACTED]` | Safe sanitized string |
 | `src/server.ts` | `35-42` | Missing/empty `env.ENCRYPTION_KEY` | Throws clear misconfiguration error caught by tool handler | MCP `{ isError: true }` |
-| `src/server.ts` | `57-85`, `240-248`, `350-352`, `400-418` | Invalid meta-tool arguments | Zod v4 validation rejects invalid alias/URL/offset/limit/clearAuth | MCP JSON-RPC validation error |
+| `src/server.ts` | `83-112`, `209-221`, `281-289`, `391-393`, `441-459` | Invalid meta-tool arguments *(Updated in Phase-04)* | Zod v4 validation rejects invalid alias/URL/offset/limit/clearAuth/includeSchemas | MCP JSON-RPC validation error |
+| `src/server.ts` | `229-243` | `list_mcps({ alias })` called for unknown alias *(Added in Phase-04)* | Returns clear `isError: true` message without exposing credentials or throwing | MCP `{ isError: true }` |
 | `src/server.ts` | `146-163`, `219-233`, `256-339`, `356-391`, `436-450` | All 5 meta-tool failures *(Phase-01)* | Caught & redacted via `getSafeErrorMessage`; remote `isError` redacted before R2 offload & D1 `execution_logs` | MCP `{ isError: true }` |
 | `src/proxy/transport.ts` | `24-150` | Malformed URL, non-HTTP(S), localhost/`.local`, private/CGNAT/multicast IPv4, private IPv6 *(Hardened in Phase-02)* | Throws explicit SSRF / protocol error before network call | Propagated to `connect_mcp` / `call_tool` |
 | `src/proxy/transport.ts` | `159-243` | HTTP 3xx redirect to blocked target, invalid `Location`, or >3 redirect hops *(Added in Phase-02)* | `createSafeFetch` uses `redirect: "manual"`, validates every hop via `validateRemoteMcpUrl`, cancels body, strips cross-origin `Authorization` | Propagated to `connect_mcp` / `call_tool` |
@@ -43,4 +44,4 @@
 | `EH-03` | `src/proxy/transport.ts` | Remote MCP responds with HTTP 3xx redirect to private/loopback IP or excessive redirect loop (>3 hops) | Handle redirects manually (`redirect: "manual"`), re-run `validateRemoteMcpUrl` on every hop, throw on blocked target or >3 hops | `Phase-02` | `COMPLETED` (`4665842`) |
 | `EH-04` | `src/index.ts` | Oversized HTTP request body (>1 MiB `Content-Length`) sent to `/:secret/mcp` or `/:secret/sse` | Reject immediately with HTTP `413 Payload Too Large` `{ error: "Payload too large" }` before invoking MCP transport | `Phase-03` | `COMPLETED` (`1496789`) |
 | `EH-05` | `src/storage/r2.ts` | Oversized R2 object (>10 MiB) read via `read_r2_output` risking Worker 128 MB OOM | Check `object.size > MAX_R2_READ_BYTES` before calling `object.text()`, cancel body stream, and return a clear size-limit error | `Phase-03` | `COMPLETED` (`1496789`) |
-| `EH-06` | `src/server.ts` | `list_mcps({ alias })` called for an alias that does not exist | Return clear structured message or `isError: true` stating the alias was not found | `Phase-04` | `PENDING` |
+| `EH-06` | `src/server.ts` | `list_mcps({ alias })` called for an alias that does not exist | Return clear structured message or `isError: true` stating the alias was not found | `Phase-04` | `COMPLETED` (`2666320`) |

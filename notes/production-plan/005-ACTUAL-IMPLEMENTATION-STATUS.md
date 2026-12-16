@@ -1,7 +1,7 @@
 # 005 — Actual Implementation Status Tracker (`mcp-nexus`)
 
 - **Baseline Commit:** `52ef25b8829b355ab0ef8e4c95509e9a8730ceec`
-- **Latest Code Commit:** `14967896e226ee5bdd98d32b71b6a7cddec1684c` (`Phase-03`)
+- **Latest Code Commit:** `266632082d8d1f8d900af64a83d50099ab2d60c4` (`Phase-04`)
 - **Last Updated:** 2026-12-17
 
 ---
@@ -27,7 +27,9 @@
 | D1 `execution_logs` non-blocking telemetry writer | `src/storage/d1.ts:146-175` | Implemented & typechecked |
 | **R2 offloading (`> 15,000` chars) with `customMetadata` (`alias`, `toolName`, `charLength`) & UUID key** *(Phase-03)* | `src/storage/r2.ts:48-89` | Implemented & typechecked (`1496789`) |
 | **R2 paginated reader with traversal guard & 10 MiB `MAX_R2_READ_BYTES` OOM protection** *(Phase-03)* | `src/storage/r2.ts:4`, `22-42`, `101-146` | Implemented & typechecked (`1496789`) |
-| All 5 Master MCP meta-tools (`connect_mcp`, `list_mcps`, `call_tool`, `disconnect_mcp`, `read_r2_output`) | `src/server.ts:44-455` | Implemented, typechecked & Zod v4 -> JSON Schema verified |
+| **Shared `APP_VERSION` constant (`"1.0.0"`) across Master Server & Proxy Client** *(Phase-04)* | `src/types.ts:3`, `src/server.ts:74`, `src/proxy/transport.ts:21` | Implemented & typechecked (`2666320`) |
+| **Context-safe `list_mcps` filtering (`alias`, `includeSchemas`) & unknown-alias handling** *(Phase-04)* | `src/server.ts:44-69`, `202-292` | Implemented, typechecked & Zod verified (`2666320`) |
+| All 5 Master MCP meta-tools (`connect_mcp`, `list_mcps`, `call_tool`, `disconnect_mcp`, `read_r2_output`) | `src/server.ts:71-510` | Implemented, typechecked & Zod v4 -> JSON Schema verified |
 | D1 SQLite schema (`mcp_servers`, `execution_logs`, 2 indexes) | `schema.sql:1-31` | Ready for `db:init:local` / `db:init:remote` |
 | TypeScript strict compilation (`npm run typecheck`) | `tsconfig.json`, `package.json` | Verified passing (`0` errors) |
 
@@ -45,7 +47,9 @@
   - 1 MiB `Content-Length` body guard (`413 Payload too large`) enforced after constant-time secret validation on `/:secret/*`.
   - R2 `customMetadata` (`alias`, `toolName`, `charLength`) on `bucket.put(...)`.
   - 10 MiB `MAX_R2_READ_BYTES` memory guard in `readR2Output` with `object.body?.cancel()` before throwing.
-- **After Phase-04 (`PENDING`):** Context-safe `list_mcps` filtering (`alias`, `includeSchemas`) and shared `APP_VERSION`.
+- **After Phase-04 (`COMPLETED` — `2666320`):**
+  - Exported shared `APP_VERSION = "1.0.0"` in `src/types.ts` and reused in `src/server.ts` and `src/proxy/transport.ts`.
+  - Added backward-compatible `alias?: string` and `includeSchemas?: boolean` (default `true`) filtering to `list_mcps`, plus `isError: true` unknown-alias response (`EH-06`).
 - **After Phase-05 (`PENDING`):** Automated Vitest unit & integration test suite, `wrangler deploy --dry-run` script, and Gitea CI workflow.
 - **After Phase-06 (`PENDING`):** Full verified user & operator documentation under `docs/`.
 
@@ -55,7 +59,5 @@
 
 1. **Automated Tests (`0` tests):** No unit or integration tests exist yet (`Phase-05`).
 2. **CI Pipeline:** No `.gitea/workflows/ci.yml` exists yet (`Phase-05`).
-3. **Context-Safe `list_mcps` Filtering:** No `alias` or `includeSchemas` option yet (`Phase-04`).
-4. **Shared Version Constant:** `"1.0.0"` is still duplicated across `src/server.ts` and `src/proxy/transport.ts` (`Phase-04`).
-5. **User Documentation (`docs/`):** All guide files under `docs/` are still empty placeholders (`Phase-06`).
-6. **Live Cloudflare Provisioning:** `wrangler.toml` still has `PLACEHOLDER_D1_DATABASE_ID`; D1 database, R2 bucket, and production secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`) have not yet been provisioned on Cloudflare (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md`).
+3. **User Documentation (`docs/`):** All guide files under `docs/` are still empty placeholders (`Phase-06`).
+4. **Live Cloudflare Provisioning:** `wrangler.toml` still has `PLACEHOLDER_D1_DATABASE_ID`; D1 database, R2 bucket, and production secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`) have not yet been provisioned on Cloudflare (see `006-PRODUCTION-DEPLOYMENT-CHECKLIST.md`).

@@ -14,3 +14,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `prod-phase-01-secret-redaction-auth.md` | File | Prod Phase-01 | Secret redaction across errors/logs/R2 and safe credential preservation on `connect_mcp` reconnect |
 | `prod-phase-02-proxy-ssrf-timeouts.md` | File | Prod Phase-02 | SSRF redirect guard, CGNAT/multicast IPv4 blocks, and bounded remote execution timeouts |
 | `prod-phase-03-gateway-r2-hardening.md` | File | Prod Phase-03 | HTTP security headers, 1 MiB body-size cap, R2 customMetadata, and 10 MiB R2 read guard |
+| `prod-phase-04-list-mcps-version.md` | File | Prod Phase-04 | Shared `APP_VERSION` constant and context-safe `list_mcps` filtering (`alias`, `includeSchemas`) |

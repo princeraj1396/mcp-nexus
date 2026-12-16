@@ -9,10 +9,10 @@
 
 | Metric | Value |
 | --- | --- |
-| **Completed Phases** | `3 / 6` |
-| **Remaining Phases** | `3 / 6` |
-| **Current Active Phase** | `Phase-04` (Awaiting approval) |
-| **Latest Verified Code Commit** | `1496789` (`npm run typecheck`: PASS) |
+| **Completed Phases** | `4 / 6` |
+| **Remaining Phases** | `2 / 6` |
+| **Current Active Phase** | `Phase-05` (Awaiting approval) |
+| **Latest Verified Code Commit** | `2666320` (`npm run typecheck`: PASS) |
 
 ---
 
@@ -23,7 +23,7 @@
 | **Phase-01** | Secret Redaction & Safe Credential Lifecycle (`F-01`, `F-03`) | `COMPLETED` | 2026-12-17 | `a092990` | YES (`src/utils/crypto.ts`, `src/server.ts`, `src/index.ts` only) |
 | **Phase-02** | Proxy SSRF Redirect Guard & Execution Timeouts (`F-02`, `F-04`) | `COMPLETED` | 2026-12-17 | `4665842` | YES (`src/proxy/transport.ts`, `src/proxy/client.ts` only) |
 | **Phase-03** | HTTP Gateway Headers, Body Limits & R2 Memory Guard (`F-05`, `F-06`) | `COMPLETED` | 2026-12-17 | `1496789` | YES (`src/index.ts`, `src/storage/r2.ts` only) |
-| **Phase-04** | Context-Safe `list_mcps` Filtering & Shared Version Constant (`F-07`, `F-10`) | `PENDING` | — | — | — |
+| **Phase-04** | Context-Safe `list_mcps` Filtering & Shared Version Constant (`F-07`, `F-10`) | `COMPLETED` | 2026-12-17 | `2666320` | YES (`src/types.ts`, `src/server.ts`, `src/proxy/transport.ts` only) |
 | **Phase-05** | Automated Test Suite, Dry-Run Build & Gitea CI (`F-08`) | `PENDING` | — | — | — |
 | **Phase-06** | Complete `docs/` User Guides & Pre-Deploy Readiness (`F-09`, `F-10`) | `PENDING` | — | — | — |
 
@@ -62,16 +62,17 @@
 - **Verification Proof:** `npm run typecheck` (`tsc --noEmit`): exit code `0`, `0` errors.
 
 ### Phase-04 — Context-Safe `list_mcps` Filtering & Shared Version Constant
-- **Status:** `PENDING` (Next to implement)
-- **Planned Additions / Updates:**
-  - Export `APP_VERSION` in `src/types.ts` and reuse across `src/server.ts` and `src/proxy/transport.ts`.
-  - Add optional `alias` and `includeSchemas` inputs to `list_mcps` in `src/server.ts`.
-- **Scope Lock Check:** Must only touch `src/types.ts`, `src/server.ts`, `src/proxy/transport.ts` (version import only), plus logs/docs in `notes/` and `project/`.
-- **Completed Features / Fixes:** *(To be filled upon Phase-04 completion)*
-- **Verification Proof:** *(To be filled upon Phase-04 completion)*
+- **Status:** `COMPLETED` (2026-12-17 — Commit `266632082d8d1f8d900af64a83d50099ab2d60c4`)
+- **Completed Features / Fixes:**
+  - Exported `export const APP_VERSION = "1.0.0";` in `src/types.ts` and reused it in `src/server.ts` (`new McpServer(...)`) and `src/proxy/transport.ts` (`CLIENT_INFO`), eliminating hardcoded version duplication.
+  - Updated `list_mcps` in `src/server.ts` with backward-compatible optional parameters `alias?: string` (1–64 chars) and `includeSchemas?: boolean` (default `true`).
+  - Returns a structured `isError: true` message (`EH-06`) when `alias` is provided and not found, and omits full `inputSchema` JSON in compact mode (`includeSchemas: false`) while preserving exact default output when omitted.
+  - Deduplicated server formatting via a local `formatServerSection` helper during post-patch self-audit.
+- **Scope Lock Check:** **PASS** — `git diff --name-only` confirmed ONLY `src/types.ts`, `src/server.ts`, and `src/proxy/transport.ts` (version import only) were modified. Zero changes to `src/index.ts`, `src/storage/*`, `src/utils/crypto.ts`, `schema.sql`, `wrangler.toml`, `package.json`, or `docs/**`.
+- **Verification Proof:** `npm run typecheck` (`tsc --noEmit`): exit code `0`, `0` errors; `list_mcps` Zod v4 schema verified via `toJsonSchemaCompat` (clean draft-07, zero required fields).
 
 ### Phase-05 — Automated Test Suite, Dry-Run Build & Gitea CI
-- **Status:** `PENDING`
+- **Status:** `PENDING` (Next to implement)
 - **Planned Additions / Updates:**
   - Add Vitest test suite (`tests/*.test.ts`), `"test"` & `"build:check"` scripts in `package.json`, and `.gitea/workflows/ci.yml`.
 - **Scope Lock Check:** Must NOT modify `src/**`, `schema.sql`, `wrangler.toml`, or `docs/**`.

@@ -49,13 +49,15 @@
   - Upserts server metadata, detected `transport_type`, `encrypted_auth`, and cached `tools_cache` into D1 (`mcp_servers`).
 - **Output:** Connection confirmation, detected transport type, and discovered tool catalog (never echoes `authHeader`; all error outputs are secret-redacted).
 
-#### 2. `list_mcps()`
-- **Purpose:** Discover all currently registered remote MCP servers and their available tools.
-- **Inputs:** None.
+#### 2. `list_mcps(alias?, includeSchemas?)`
+- **Purpose:** Discover currently registered remote MCP servers and their available tools without overflowing context windows.
+- **Inputs (Zod-validated, all optional):**
+  - `alias` (`string`, optional): Filter results to a single connected server alias; returns an `isError: true` message if not found.
+  - `includeSchemas` (`boolean`, optional): Defaults to `true`. Set to `false` for a compact overview (tool names and descriptions only, omitting full JSON `inputSchema`).
 - **Behavior:**
-  - Queries D1 `mcp_servers`.
+  - Queries D1 `mcp_servers` (projecting `has_auth` only; never selects `encrypted_auth`).
   - Redacts credentials completely (exposes only a boolean `hasAuth` flag).
-- **Output:** List of registered MCP aliases, URLs, detected transports, connection metadata, and cached tool names, descriptions, and JSON input schemas so the LLM knows exactly how to invoke `call_tool`.
+- **Output:** Registered MCP alias(es), URLs, detected transports, connection metadata, and cached tool names, descriptions, and (when `includeSchemas` is `true`) JSON input schemas so the LLM knows exactly how to invoke `call_tool`.
 
 #### 3. `call_tool(alias, toolName, args?)`
 - **Purpose:** Proxy a tool invocation to a registered remote MCP server.
