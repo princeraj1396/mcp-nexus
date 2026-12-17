@@ -2,6 +2,7 @@
 
 import type { Context, MiddlewareHandler } from "hono";
 import { z } from "zod";
+import { getAdminConfig, saveAdminConfigIfEmpty } from "../storage/d1";
 import type { Env } from "../types";
 import {
   type AdminSessionPayload,
@@ -185,12 +186,12 @@ export function isSameOriginMutation(c: Context<{ Bindings: Env }>): boolean {
   }
 }
 
-function getConfiguredAdminCredentials(env: Env): {
+async function getConfiguredAdminCredentials(env: Env): Promise<{
   mode: "env" | "claimed" | "setup_required" | "unconfigured";
   username?: string;
   password?: string;
   claimed?: ClaimedAdminCredential;
-} {
+}> {
   const envPassword = env.ADMIN_PASSWORD?.trim();
   if (envPassword && envPassword.length > 0) {
     return {
@@ -198,6 +199,19 @@ function getConfiguredAdminCredentials(env: Env): {
       username: env.ADMIN_USERNAME?.trim() || "admin",
       password: envPassword,
     };
+  }
+
+  if (env.DB) {
+    const dbAdmin = await getAdminConfig(env.DB);
+    if (dbAdmin) {
+      return {
+        mode: "claimed",
+        claimed: {
+          username: dbAdmin.username,
+          passwordHash: dbAdmin.password_hash,
+        },
+      };
+    }
   }
 
   const claimed = claimedCredentials.get(getBootstrapBucketKey(env));
@@ -269,7 +283,7 @@ async function issueSessionCookie(
 export async function handleAdminSession(
   c: Context<{ Bindings: Env }>,
 ): Promise<Response> {
-  const creds = getConfiguredAdminCredentials(c.env);
+  const creds = await getConfiguredAdminCredentials(c.env);
   const session = await getAuthenticatedSession(c);
 
   return c.json({
@@ -287,7 +301,7 @@ export async function handleAdminSetup(
     return c.json({ error: "Forbidden cross-origin request" }, 403);
   }
 
-  const creds = getConfiguredAdminCredentials(c.env);
+  const creds = await getConfiguredAdminCredentials(c.env);
   if (creds.mode === "env" || creds.mode === "claimed") {
     return c.json({ error: "Admin account is already configured." }, 409);
   }
@@ -320,6 +334,18 @@ export async function handleAdminSetup(
 
   const passwordHash = await hashPasswordPbkdf2(parsed.data.password);
   const username = parsed.data.username || "admin";
+
+  if (c.env.DB) {
+    const persistStatus = await saveAdminConfigIfEmpty(
+      c.env.DB,
+      username,
+      passwordHash,
+    );
+    if (persistStatus === "exists") {
+      return c.json({ error: "Admin account is already configured." }, 409);
+    }
+  }
+
   claimedCredentials.set(getBootstrapBucketKey(c.env), {
     username,
     passwordHash,
@@ -350,7 +376,7 @@ export async function handleAdminLogin(
     );
   }
 
-  const creds = getConfiguredAdminCredentials(c.env);
+  const creds = await getConfiguredAdminCredentials(c.env);
   if (creds.mode === "unconfigured") {
     return c.json(
       { error: "Admin authentication is not configured." },

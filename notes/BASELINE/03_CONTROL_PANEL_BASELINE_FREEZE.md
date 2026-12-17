@@ -2,7 +2,7 @@
 
 - **Baseline ID:** `BASELINE-03`
 - **Freeze Timestamp:** `2026-12-17`
-- **Status:** **ACTIVE CANONICAL BASELINE (Supersedes `BASELINE-02`)**
+- **Status:** **Superseded by `BASELINE-04`**
 - **Initiative Completed:** `CP-Phase-01` through `CP-Phase-07` (`7 / 7` phases completed)
 
 ---

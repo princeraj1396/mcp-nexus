@@ -6,6 +6,9 @@
     "dev": "tsx watch server.ts",
     "start": "tsx server.ts",
     "build": "tsc --noEmit",
+    "cf:setup": "node scripts/cf-auto-setup.mjs",
+    "build:pages": "node scripts/cf-auto-setup.mjs && node scripts/cf-build-pages.mjs && tsc --noEmit",
+    "deploy:pages": "npm run build:pages && npx wrangler pages deploy dist --config wrangler.pages.toml",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

@@ -4,7 +4,7 @@
 
 - **Project Name:** `mcp-nexus` (Master MCP Gateway, Multi-Auth Proxy & Personal Web Control Panel)
 - **Repository:** `princeraj1396/mcp-nexus`
-- **Architecture Style:** Dual-Surface Gateway — Personal Web Control Panel (`/admin`) + Secret-Protected Headless MCP Protocol Endpoint (`/:secret/mcp`, `/:secret/sse`), portable across Cloudflare Workers (`src/`) and Node.js (`server.ts`)
+- **Architecture Style:** Dual-Surface Gateway — Personal Web Control Panel (`/admin`) + Secret-Protected Headless MCP Protocol Endpoint (`/:secret/mcp`, `/:secret/sse`), portable across Cloudflare Workers (`src/`), Cloudflare Pages (`functions/[[path]].ts`), and Node.js (`server.ts`)
 - **Primary Protocol:** Model Context Protocol (MCP) over Streamable HTTP and SSE
 
 ---
@@ -38,4 +38,4 @@ Run `mcp-nexus` once (on Cloudflare Workers or Node.js):
 
 - **AI Clients:** Claude Desktop, Cursor, Windsurf, Zed, Cline, Roo Code, Open-WebUI, LibreChat, n8n, LangChain, Custom MCP clients
 - **Browsers (`/admin`):** Modern desktop and mobile browsers (verified `1440x900` & `390x844`)
-- **Runtimes:** Cloudflare Workers (`wrangler` + D1 + R2) and Node.js (`server.ts` via `@hono/node-server` with optional `MCP_NEXUS_DATA_FILE` atomic persistence)
+- **Runtimes:** Cloudflare Workers (`wrangler` + D1 + R2), Cloudflare Pages (`functions/[[path]].ts` + auto-provisioning `npm run build:pages`), and Node.js (`server.ts` via `@hono/node-server` with optional `MCP_NEXUS_DATA_FILE` atomic persistence)

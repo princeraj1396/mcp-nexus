@@ -36,9 +36,10 @@
 
 ### Web Control Panel & Multi-Auth Workflows (`/admin`, `/api/admin/*`, `/api/oauth/callback`)
 
-- **Admin Auth & Sessions (`src/admin/auth.ts`):** Constant-time verification (`env.ADMIN_PASSWORD` or PBKDF2-SHA256 bootstrapped account), HMAC-SHA256 signed `HttpOnly` cookie, 5-min sliding-window brute-force limiter (`429`), and Origin/Referer CSRF check (`403`).
+- **Admin Auth & Sessions (`src/admin/auth.ts`):** Constant-time verification (`env.ADMIN_PASSWORD` priority #1, or PBKDF2-SHA256 bootstrapped account persisted in D1 `admin_config` across serverless cold starts), HMAC-SHA256 signed `HttpOnly` cookie, 5-min sliding-window brute-force limiter (`429`), and Origin/Referer CSRF check (`403`).
 - **Control API (`src/admin/routes.ts`):** Overview stats + masked/toggleable Master URLs, filtered `GET /api/admin/servers` (`?group=`, `?authType=`, `?q=`), `POST`/`PATCH`/`DELETE`/`test`/`oauth/start`, `/api/oauth/callback` (one-time PKCE `state` verification + token exchange + tool sync), `GET /api/admin/logs`, and paginated `GET /api/admin/r2`.
 - **Control Panel UI (`src/admin/ui.ts`):** Self-contained responsive dashboard protected by `ADMIN_PANEL_CSP` and XSS-safe DOM builders (`.textContent` only).
+- **Zero-Manual Cloudflare Pages Auto-Setup (`functions/[[path]].ts` + `scripts/cf-auto-setup.mjs`):** When `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` are set during `npm run build:pages`, D1 (`mcp-nexus-db`), `schema.sql`, R2 (`mcp-nexus-storage`), `DB`/`STORAGE` bindings, and missing secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`, `ALLOW_ADMIN_SETUP`/`ADMIN_PASSWORD`) are created once on first build and safely reused/preserved across every subsequent rebuild.
 
 ---
 

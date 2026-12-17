@@ -17,3 +17,8 @@ Index of all module and code-anatomy documents under `project/modules/`.
 | `cp-phase-05-admin-rest-api.md` | File | CP-Phase-05 | Internal breakdown of Admin REST Control API endpoints and `/api/oauth/callback` in `src/admin/routes.ts` |
 | `cp-phase-06-web-control-panel-ui.md` | File | CP-Phase-06 | Internal anatomy of self-contained `/admin` Web Control Panel UI (`src/admin/ui.ts`) and root/admin routes in `src/index.ts` |
 | `cp-phase-07-persistence-tests.md` | File | CP-Phase-07 | Internal breakdown of atomic JSON snapshot persistence in `server.ts` and `tests/{oauth,admin,server,index}.test.ts` |
+| `cfp-phase-01-durable-d1-admin-auth.md` | File | CFP-Phase-01 | Internal breakdown of `admin_config` table, `getAdminConfig`/`saveAdminConfigIfEmpty`, and D1-backed auth lookup |
+| `cfp-phase-02-pages-adapter-static.md` | File | CFP-Phase-02 | Internal breakdown of `functions/[[path]].ts` and `scripts/cf-build-pages.mjs` Pages static isolation |
+| `cfp-phase-03-cf-auto-setup.md` | File | CFP-Phase-03 | Internal breakdown of `runCloudflareAutoSetup`, D1/R2 get-or-create, and secret-preserving sync in `scripts/cf-auto-setup.mjs` |
+| `cfp-phase-04-scripts-env-config.md` | File | CFP-Phase-04 | Internal breakdown of `cf:setup`, `build:pages`, `deploy:pages` scripts and Cloudflare env templates |
+| `cfp-phase-05-tests-docs.md` | File | CFP-Phase-05 | Internal breakdown of `tests/cf-pages.test.ts` cold-start D1 auth and idempotent Cloudflare Pages auto-setup tests |

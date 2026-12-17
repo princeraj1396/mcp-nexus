@@ -4,14 +4,14 @@
 
 | Layer | Technology | Purpose & Rationale |
 | --- | --- | --- |
-| **Compute & Runtime** | Cloudflare Workers (V8 Isolate ES Modules) + Node.js (`@hono/node-server` + `tsx`) | Edge-deployable Web-Standard core (`src/`) runnable locally/containerized via Node.js (`server.ts`) |
+| **Compute & Runtime** | Cloudflare Workers (`src/index.ts`), Cloudflare Pages Functions (`functions/[[path]].ts`), + Node.js (`@hono/node-server` + `tsx`) | Edge-deployable Web-Standard core (`src/` + `functions/`) runnable locally/containerized via Node.js (`server.ts`) |
 | **HTTP Framework** | `hono` | Ultra-lightweight Web-Standard router & middleware for MCP endpoints, REST Control API, OAuth callbacks, and `/admin` UI |
 | **MCP Protocol SDK** | `@modelcontextprotocol/sdk` | Official `McpServer`, `Client`, `WebStandardStreamableHTTPServerTransport`, `StreamableHTTPClientTransport`, `SSEClientTransport` |
 | **Runtime Validation** | `zod` | Strict schema validation for all 6 Master MCP meta-tools and `/api/admin/*` payloads |
-| **Relational Database** | Cloudflare D1 (`env.DB`) / Local Snapshot In-Memory D1 (`server.ts`) | Stores `mcp_servers` (groups, descriptions, multi-auth encrypted config/tokens, cached tools), `oauth_states`, and `execution_logs` |
+| **Relational Database** | Cloudflare D1 (`env.DB`) / Local Snapshot In-Memory D1 (`server.ts`) | Stores `mcp_servers` (groups, descriptions, multi-auth encrypted config/tokens, cached tools), `oauth_states`, `execution_logs`, and `admin_config` |
 | **Object Storage** | Cloudflare R2 (`env.STORAGE`) / In-Memory R2 (`server.ts`) | Stores offloaded large tool outputs (`> 15,000` chars) under `outputs/` |
 | **Cryptography** | Web Standard `crypto.subtle` & `crypto.getRandomValues` | AES-256-GCM credential encryption, HMAC-SHA256 session tokens, PBKDF2-SHA256 admin hashes, SHA-256 PKCE `S256`, constant-time equality |
-| **Testing & Quality** | TypeScript (`strict: true`), Vitest | Strict compile checks and full regression suite (`61` tests across `8` test files) |
+| **Testing & Quality** | TypeScript (`strict: true`), Vitest | Strict compile checks and full regression suite (`66` tests across `9` test files) |
 
 ---
 
@@ -31,6 +31,9 @@ Every file has a single, strict responsibility:
 - `src/storage/d1.ts` — Parameterized D1 queries for `mcp_servers`, groups, `oauth_states`, and `execution_logs`.
 - `src/storage/r2.ts` — R2 offloading (`> 15,000` chars) and bounded chunk reader (`<= 10 MiB`).
 - `src/utils/crypto.ts` — AES-256-GCM encryption, HMAC-SHA256 tokens, PBKDF2 passwords, constant-time equality, and secret redaction.
+- `functions/[[path]].ts` — Cloudflare Pages Functions catch-all adapter forwarding all requests directly to `app.fetch`.
+- `scripts/cf-build-pages.mjs` — Pages static output preparer creating `dist/_routes.json` and `dist/.keep` without `dist/index.html`.
+- `scripts/cf-auto-setup.mjs` — Zero-dependency idempotent Cloudflare REST API v4 provisioner for D1 (`mcp-nexus-db`), `schema.sql`, R2 (`mcp-nexus-storage`), Pages bindings, non-overwriting secrets, and git-ignored `wrangler.pages.toml`.
 - `server.ts` — Node.js entrypoint (`@hono/node-server`) with in-memory D1/R2 stubs and optional atomic JSON snapshot persistence (`MCP_NEXUS_DATA_FILE`).
 
 ---
@@ -38,7 +41,7 @@ Every file has a single, strict responsibility:
 ## Strict AI Agent Guardrails (DOs and DON'Ts)
 
 ### DON'Ts (Hard Prohibitions)
-1. **DO NOT import Node.js built-in modules anywhere in `src/`** — keep `src/` 100% Web-Standard APIs (`node:*` imports are restricted solely to `server.ts` Node runtime wrapper and test tooling).
+1. **DO NOT import Node.js built-in modules anywhere in `src/` or `functions/`** — keep edge runtime code 100% Web-Standard APIs (`node:*` imports are restricted solely to `server.ts`, build scripts under `scripts/`, and test tooling).
 2. **DO NOT expose `/sse`, `/mcp`, `/api/admin/*`, or `/api/oauth/callback` without auth** — `/:secret/*` requires constant-time `SECRET_SLUG` validation; `/api/admin/*` and `/api/oauth/callback` require valid HMAC session authentication + same-origin CSRF checks.
 3. **DO NOT embed secrets in `/admin` HTML or return decrypted tokens/secrets** in API payloads, MCP responses, `execution_logs`, or R2 dumps.
 4. **DO NOT interpolate user input into SQL strings** — always use `.bind(...)`.

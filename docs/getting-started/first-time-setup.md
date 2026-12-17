@@ -22,10 +22,11 @@ SECRET_SLUG=your_generated_secret_slug
 ENCRYPTION_KEY=your_generated_encryption_key
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=your_strong_admin_password
+# ALLOW_ADMIN_SETUP=true
 MCP_NEXUS_DATA_FILE=.data/mcp-nexus-state.json
 ```
 
-*(Note: If `ADMIN_PASSWORD` is omitted in Node dev mode, `/admin` displays a one-time First-Run Setup screen.)*
+*(Note: When `ADMIN_PASSWORD` is omitted and `ALLOW_ADMIN_SETUP=true`, `/admin` displays a one-time First-Run Setup screen whose PBKDF2-SHA256 credentials persist in D1 `admin_config` across Cloudflare Workers/Pages cold starts. To auto-provision Cloudflare D1/R2/Pages locally or in CI, run `npm run cf:setup` or `npm run build:pages` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.)*
 
 ## 2. Start the Local Server
 

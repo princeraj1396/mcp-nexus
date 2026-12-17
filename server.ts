@@ -5,6 +5,7 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import app from "./src/index";
 import type {
+  AdminConfigRecord,
   AuthType,
   Env,
   ExecutionLogRecord,
@@ -125,6 +126,7 @@ function createInMemoryD1(
     ? initialState.logs.map((l) => ({ ...l }))
     : [];
   const oauthStates = new Map<string, OAuthStateRecord>();
+  let adminConfig: AdminConfigRecord | null = null;
   let nextServerId = initialState?.nextServerId ?? 1;
   let nextLogId = initialState?.nextLogId ?? 1;
 
@@ -374,10 +376,30 @@ function createInMemoryD1(
             return { success: true, meta: { changes } };
           }
 
+          if (sql.includes("INSERT INTO admin_config")) {
+            if (adminConfig !== null) {
+              return { success: true, meta: { changes: 0 } };
+            }
+            const [username, password_hash] = bound as [string, string];
+            const now = formatSqlTimestamp();
+            adminConfig = {
+              id: 1,
+              username,
+              password_hash,
+              created_at: now,
+              updated_at: now,
+            };
+            return { success: true, meta: { changes: 1 } };
+          }
+
           return { success: true, meta: { changes: 0 } };
         },
 
         async first<T = unknown>(): Promise<T | null> {
+          if (sql.includes("FROM admin_config")) {
+            return adminConfig as unknown as T | null;
+          }
+
           if (sql.includes("FROM mcp_servers")) {
             const [alias] = bound as [string];
             const record = servers.get(alias);

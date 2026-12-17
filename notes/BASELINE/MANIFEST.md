@@ -9,4 +9,5 @@ Index of all files under `notes/BASELINE/`.
 | `00_BASELINE_FREEZE.md` | File | Baseline-00 | *(Archived)* Frozen pre-production baseline snapshot at commit `52ef25b` with audit reconciliation |
 | `01_PRODUCTION_BASELINE_FREEZE.md` | File | Baseline-01 | *(Superseded)* Post-hardening `v1.0.0` Cloudflare Workers production baseline at commit `451c9bb` (`6/6` phases, `50/50` tests, full `docs/`) |
 | `02_NODE_CONTROL_PANEL_PRE_UPDATE_BASELINE.md` | File | Baseline-02 | *(Superseded)* Pre-Control-Panel & Multi-Auth Node.js baseline (`50/50` tests, `tsc --noEmit` 0 errors, port `3000` verified) |
-| `03_CONTROL_PANEL_BASELINE_FREEZE.md` | File | Baseline-03 | **ACTIVE CANONICAL BASELINE** — Control Panel (`/admin`), Groups, Multi-Auth OAuth 2.0, 6 Meta-Tools, Node persistence, `61/61` tests (`7/7` phases complete) |
+| `03_CONTROL_PANEL_BASELINE_FREEZE.md` | File | Baseline-03 | *(Superseded)* Control Panel (`/admin`), Groups, Multi-Auth OAuth 2.0, 6 Meta-Tools, Node persistence, `61/61` tests (`7/7` phases complete) |
+| `04_CF_PAGES_AUTO_SETUP_BASELINE_FREEZE.md` | File | Baseline-04 | **ACTIVE CANONICAL BASELINE** — Durable D1 `admin_config`, Cloudflare Pages `functions/[[path]].ts`, idempotent D1/R2/Secrets provisioner, `66/66` tests (`5/5` `CFP` phases complete) |

@@ -49,3 +49,11 @@ CREATE INDEX IF NOT EXISTS idx_execution_logs_created_at
 
 CREATE INDEX IF NOT EXISTS idx_oauth_states_expires_at
   ON oauth_states (expires_at);
+
+CREATE TABLE IF NOT EXISTS admin_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  username TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

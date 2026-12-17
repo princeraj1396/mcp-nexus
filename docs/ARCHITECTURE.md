@@ -1,6 +1,6 @@
 # mcp-nexus Architecture Blueprint
 
-`mcp-nexus` combines a **personal Web Control Panel (`/admin`)** and **authenticated REST Control API (`/api/admin/*`, `/api/oauth/callback`)** with a **secret-protected Master MCP Protocol Gateway (`/:secret/mcp`, `/:secret/sse`)** in one Web-Standard Hono Worker (`src/index.ts`), portable across **Cloudflare Workers** and **Node.js (`server.ts`)**.
+`mcp-nexus` combines a **personal Web Control Panel (`/admin`)** and **authenticated REST Control API (`/api/admin/*`, `/api/oauth/callback`)** with a **secret-protected Master MCP Protocol Gateway (`/:secret/mcp`, `/:secret/sse`)** in one Web-Standard Hono Worker (`src/index.ts`), portable across **Cloudflare Workers**, **Cloudflare Pages (`functions/[[path]].ts`)**, and **Node.js (`server.ts`)**.
 
 ---
 
@@ -39,7 +39,8 @@
 | - mcp_servers       | - outputs/   |         (SSRF & Redirect Protected)
 | - oauth_states      |   (>15k char)|
 | - execution_logs    +--------------+
-+-------------+
+| - admin_config|
++---------------+
 ```
 
 ---
@@ -96,3 +97,11 @@
 | `r2_output_key` | `TEXT` | `NULL` | R2 key if output exceeded 15,000 chars |
 | `error_message` | `TEXT` | `NULL` | Secret-redacted error string |
 | `created_at` | `TEXT` | `NOT NULL` | SQLite UTC timestamp |
+
+### Table: `admin_config`
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | `INTEGER` | `PRIMARY KEY CHECK (id = 1)` | Singleton row ID (`1`) |
+| `username` | `TEXT` | `NOT NULL` | Bootstrapped `/admin` username |
+| `password_hash` | `TEXT` | `NOT NULL` | PBKDF2-SHA256 salted password hash (`pbkdf2$...`) |
+| `created_at` / `updated_at` | `TEXT` | `NOT NULL` | SQLite UTC timestamps |

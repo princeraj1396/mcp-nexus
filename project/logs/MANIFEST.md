@@ -24,3 +24,8 @@ Index of all implementation and fix logs under `project/logs/`.
 | `cp-phase-05-admin-rest-api.md` | File | CP-Phase-05 | Authenticated Admin REST Control API (`/api/admin/*`) and PKCE OAuth callback route (`/api/oauth/callback`) |
 | `cp-phase-06-web-control-panel-ui.md` | File | CP-Phase-06 | Compact responsive `/admin` Control Panel UI (`src/admin/ui.ts`), `/admin` + browser `/` routes (`src/index.ts`), and Playwright UI polish |
 | `cp-phase-07-tests-persistence-docs.md` | File | CP-Phase-07 | Optional atomic JSON persistence (`server.ts`), 61/61 Vitest regression coverage, synchronized `docs/` + `project/`, and `BASELINE-03` freeze |
+| `cfp-phase-01-durable-d1-admin-auth.md` | File | CFP-Phase-01 | Singleton `admin_config` D1 persistence for stateless Cloudflare edge cold-start admin setup durability |
+| `cfp-phase-02-pages-adapter-static.md` | File | CFP-Phase-02 | Hono v5 compatible `functions/[[path]].ts` Pages adapter and collision-free `dist/_routes.json` builder |
+| `cfp-phase-03-cf-auto-setup.md` | File | CFP-Phase-03 | Idempotent Cloudflare API v4 D1/R2 provisioner, schema upgrader, and non-overwriting Pages secret sync (`scripts/cf-auto-setup.mjs`) |
+| `cfp-phase-04-scripts-env-config.md` | File | CFP-Phase-04 | Non-breaking `package.json` Pages scripts (`cf:setup`, `build:pages`, `deploy:pages`) and `.env.example`/`.dev.vars.example` updates |
+| `cfp-phase-05-tests-docs-freeze.md` | File | CFP-Phase-05 | Cloudflare Pages/auto-setup regression tests (`tests/cf-pages.test.ts`), complete docs/project sync, and `BASELINE-04` freeze |

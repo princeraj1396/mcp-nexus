@@ -6,11 +6,14 @@ Both surfaces read and write to the same `env.DB` (`mcp_servers`, `execution_log
 ### Are remote Bearer tokens or OAuth client secrets ever returned to the AI model or browser?
 No. Bearer headers, OAuth client configs, and OAuth tokens are encrypted with AES-256-GCM before database storage. `list_mcps` and `/api/admin/servers` expose only boolean `has_auth` / `oauth_status` flags, `/admin` leaves credential inputs blank on Edit unless you replace them, and `redactSensitiveText` strips secrets from errors, logs, and R2 payloads.
 
-### How does `/admin` login work in local development vs. production?
-If `ADMIN_PASSWORD` is configured in environment secrets, `/admin` prompts you to sign in directly. In local Node development when `ADMIN_PASSWORD` is omitted (`ALLOW_ADMIN_SETUP=true`), `/admin` displays a one-time first-run account setup form.
+### How does `/admin` login work in local development vs. Cloudflare Pages / Workers?
+If `ADMIN_PASSWORD` is configured in environment secrets, `/admin` prompts you to sign in directly. When `ADMIN_PASSWORD` is omitted and `ALLOW_ADMIN_SETUP=true` (automatically enabled by `scripts/cf-auto-setup.mjs` on first Pages setup), `/admin` displays a one-time first-run account setup form whose PBKDF2-SHA256 hash persists in D1 (`admin_config`) across serverless cold starts.
+
+### Will rebuilding on Cloudflare Pages create duplicate D1 databases, R2 buckets, or overwrite my secrets?
+No. On the first build with `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`, `scripts/cf-auto-setup.mjs` creates `mcp-nexus-db` and `mcp-nexus-storage` (if not already present), runs idempotent schema statements, binds `DB`/`STORAGE`, and fills only missing secrets (`SECRET_SLUG`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD`/`ALLOW_ADMIN_SETUP`). On every subsequent rebuild or redeploy, it detects existing resources and skips overwriting any existing secrets or credentials.
 
 ### Do my servers persist across Node.js server restarts?
-By default, `server.ts` runs in-memory D1/R2 mocks for zero-config startup. Set static `SECRET_SLUG`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD`, and `MCP_NEXUS_DATA_FILE=.data/mcp-nexus-state.json` to persist servers, logs, and R2 payloads atomically on disk across restarts (Cloudflare Workers deployments use durable Cloudflare D1 + R2).
+By default, `server.ts` runs in-memory D1/R2 mocks for zero-config startup. Set static `SECRET_SLUG`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD`, and `MCP_NEXUS_DATA_FILE=.data/mcp-nexus-state.json` to persist servers, logs, and R2 payloads atomically on disk across restarts (Cloudflare Workers and Pages deployments use durable Cloudflare D1 + R2).
 
 ### Can I use both Streamable HTTP and SSE remote MCP servers?
 Yes. In `"auto"` mode (default), `mcp-nexus` tries Streamable HTTP first and falls back to SSE automatically.

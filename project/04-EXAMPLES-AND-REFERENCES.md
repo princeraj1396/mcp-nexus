@@ -95,10 +95,22 @@ When `call_tool` exceeds `15,000` characters, `mcp-nexus` saves the output to `S
 
 ---
 
+## Example 5: Cloudflare Pages Auto-Provisioned Deploy (`npm run build:pages`)
+
+Set `CLOUDFLARE_API_TOKEN` (`D1:Edit`, `Workers R2 Storage:Edit`, `Cloudflare Pages:Edit`) and `CLOUDFLARE_ACCOUNT_ID`, then build or deploy:
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npm run deploy:pages
+```
+
+First build creates D1 (`mcp-nexus-db`), applies `schema.sql`, creates R2 (`mcp-nexus-storage`), binds `DB`/`STORAGE`, and sets missing `SECRET_SLUG`, `ENCRYPTION_KEY`, and `ALLOW_ADMIN_SETUP=true` (`secret_text` where applicable). Every rebuild reuses those resources and leaves existing credentials untouched.
+
+---
+
 ## Official Technical References
 
 - **Model Context Protocol (MCP) Specification:** [https://modelcontextprotocol.io/specification](https://modelcontextprotocol.io/specification)
 - **MCP TypeScript SDK (`@modelcontextprotocol/sdk`):** [https://github.com/modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk)
-- **Cloudflare Workers / D1 / R2:** [https://developers.cloudflare.com/workers/](https://developers.cloudflare.com/workers/), [D1](https://developers.cloudflare.com/d1/), [R2](https://developers.cloudflare.com/r2/)
+- **Cloudflare Workers / Pages Functions / D1 / R2:** [https://developers.cloudflare.com/workers/](https://developers.cloudflare.com/workers/), [Pages Functions](https://developers.cloudflare.com/pages/functions/), [D1](https://developers.cloudflare.com/d1/), [R2](https://developers.cloudflare.com/r2/)
 - **Hono Web Framework:** [https://hono.dev/](https://hono.dev/)
 - **OAuth 2.0 PKCE (`RFC 7636`):** [https://datatracker.ietf.org/doc/html/rfc7636](https://datatracker.ietf.org/doc/html/rfc7636)

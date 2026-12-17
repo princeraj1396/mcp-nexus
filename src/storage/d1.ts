@@ -1,6 +1,7 @@
 // Cloudflare D1 queries for servers, groups, OAuth state, tools cache & logs
 
 import type {
+  AdminConfigRecord,
   AuthType,
   CachedToolSchema,
   ExecutionLogInput,
@@ -537,4 +538,53 @@ export async function consumeOAuthState(
   }
 
   return record;
+}
+
+export async function getAdminConfig(
+  db: D1Database,
+): Promise<AdminConfigRecord | null> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT id, username, password_hash, created_at, updated_at
+         FROM admin_config
+         WHERE id = 1
+         LIMIT 1`,
+      )
+      .first<AdminConfigRecord>();
+
+    if (!row || !row.username || !row.password_hash) {
+      return null;
+    }
+
+    return row;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveAdminConfigIfEmpty(
+  db: D1Database,
+  username: string,
+  passwordHash: string,
+): Promise<"created" | "exists" | "unavailable"> {
+  try {
+    const result = await db
+      .prepare(
+        `INSERT INTO admin_config (id, username, password_hash)
+         VALUES (1, ?, ?)
+         ON CONFLICT (id) DO NOTHING`,
+      )
+      .bind(username, passwordHash)
+      .run();
+
+    if ((result.meta?.changes ?? 0) > 0) {
+      return "created";
+    }
+
+    const existing = await getAdminConfig(db);
+    return existing ? "exists" : "unavailable";
+  } catch {
+    return "unavailable";
+  }
 }
