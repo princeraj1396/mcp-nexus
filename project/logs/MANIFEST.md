@@ -17,3 +17,10 @@ Index of all implementation and fix logs under `project/logs/`.
 | `prod-phase-04-list-mcps-version.md` | File | Prod Phase-04 | Shared `APP_VERSION` constant and context-safe `list_mcps` filtering (`alias`, `includeSchemas`) |
 | `prod-phase-05-tests-ci.md` | File | Prod Phase-05 | Automated Vitest suite (50 tests), `build:check` script, and Gitea Actions CI workflow |
 | `prod-phase-06-docs-readiness.md` | File | Prod Phase-06 | Complete verified `docs/` user & operator guides (17 files) and final pre-deploy readiness |
+| `cp-phase-01-schema-types-storage.md` | File | CP-Phase-01 | Schema, domain types, group/OAuth/logs D1 queries, and in-memory D1 stub updates |
+| `cp-phase-02-admin-auth-session.md` | File | CP-Phase-02 | Admin login/setup/session endpoints, HMAC-SHA256 cookies, PBKDF2 hashing, rate limiter, and CSRF guard |
+| `cp-phase-03-multi-auth-oauth.md` | File | CP-Phase-03 | Multi-auth proxy engine supporting No-Auth, Bearer, and OAuth 2.0 (PKCE S256, Client Credentials, Auto-Refresh) |
+| `cp-phase-04-agent-meta-tools.md` | File | CP-Phase-04 | AI Agent full-parity meta-tools (`connect_mcp` groups/authType, new `edit_mcp`, `list_mcps` group filter, OAuth-aware `call_tool`) |
+| `cp-phase-05-admin-rest-api.md` | File | CP-Phase-05 | Authenticated Admin REST Control API (`/api/admin/*`) and PKCE OAuth callback route (`/api/oauth/callback`) |
+| `cp-phase-06-web-control-panel-ui.md` | File | CP-Phase-06 | Compact responsive `/admin` Control Panel UI (`src/admin/ui.ts`), `/admin` + browser `/` routes (`src/index.ts`), and Playwright UI polish |
+| `cp-phase-07-tests-persistence-docs.md` | File | CP-Phase-07 | Optional atomic JSON persistence (`server.ts`), 61/61 Vitest regression coverage, synchronized `docs/` + `project/`, and `BASELINE-03` freeze |

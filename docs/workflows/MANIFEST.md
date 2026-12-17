@@ -6,4 +6,4 @@ Index of all files under `docs/workflows/`.
 | --- | --- | --- | --- |
 | `README.md` | File | Setup | Purpose and maintenance instructions for `workflows/` |
 | `MANIFEST.md` | File | Setup | Inventory of files in `docs/workflows/` |
-| `index.md` | File | Setup | Operational workflows index and recipe directory (placeholder) |
+| `index.md` | File | Active | Operational workflows index and recipes for panel, AI agent, groups, and multi-auth |

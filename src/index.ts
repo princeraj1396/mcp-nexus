@@ -2,6 +2,14 @@
 
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { Hono, type Context } from "hono";
+import {
+  handleAdminLogin,
+  handleAdminLogout,
+  handleAdminSession,
+  handleAdminSetup,
+} from "./admin/auth";
+import { createAdminApiRoutes } from "./admin/routes";
+import { ADMIN_PANEL_CSP, renderAdminPanelHtml } from "./admin/ui";
 import { createMasterMcpServer } from "./server";
 import type { Env } from "./types";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
@@ -43,8 +51,48 @@ app.get("/health", (c) => {
   return c.json({ status: "ok", service: "mcp-nexus" });
 });
 
+// Control Panel web shell (contains zero embedded secrets; auth handled by /api/admin/*)
+app.get("/admin", (c) => {
+  c.header("Content-Security-Policy", ADMIN_PANEL_CSP);
+  return c.html(renderAdminPanelHtml());
+});
+
+// Redirect browser navigation on root "/" to "/admin"; preserve stealth 404 for non-HTML clients
+app.get("/", (c) => {
+  const accept = c.req.header("accept") ?? "";
+  if (accept.includes("text/html")) {
+    return c.redirect("/admin", 302);
+  }
+  return c.json({ error: "Not found" }, 404);
+});
+
+// Admin authentication & session endpoints (1 MiB body limit)
+app.use("/api/admin/*", async (c, next) => {
+  const contentLengthHeader = c.req.header("content-length");
+  if (contentLengthHeader !== undefined) {
+    const declaredLength = Number.parseInt(contentLengthHeader, 10);
+    if (
+      Number.isFinite(declaredLength) &&
+      declaredLength > MAX_REQUEST_BODY_BYTES
+    ) {
+      return c.json({ error: "Payload too large" }, 413);
+    }
+  }
+  await next();
+});
+app.get("/api/admin/session", handleAdminSession);
+app.post("/api/admin/setup", handleAdminSetup);
+app.post("/api/admin/login", handleAdminLogin);
+app.post("/api/admin/logout", handleAdminLogout);
+app.route("/", createAdminApiRoutes());
+
 // Constant-time secret-path validation & body-size guard for all /:secret/* routes
 app.use("/:secret/*", async (c, next) => {
+  if (c.req.path.startsWith("/api/")) {
+    await next();
+    return;
+  }
+
   const configuredSecret = c.env.SECRET_SLUG;
   if (!configuredSecret || configuredSecret.trim().length === 0) {
     return c.json({ error: "Server misconfigured" }, 500);
@@ -126,6 +174,7 @@ app.onError((error, c) => {
   const safeMessage = redactSensitiveText(rawMessage, [
     c.env.SECRET_SLUG,
     c.env.ENCRYPTION_KEY,
+    c.env.ADMIN_PASSWORD,
   ]);
   console.error("Unhandled mcp-nexus worker error:", safeMessage);
   return applySecurityHeaders(

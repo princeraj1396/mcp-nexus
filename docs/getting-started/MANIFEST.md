@@ -6,8 +6,8 @@ Index of all files under `docs/getting-started/`.
 | --- | --- | --- | --- |
 | `README.md` | File | Setup | Purpose and maintenance instructions for `getting-started/` |
 | `MANIFEST.md` | File | Setup | Inventory of files in `docs/getting-started/` |
-| `index.md` | File | Setup | Getting started overview and section index (placeholder) |
-| `system-requirements.md` | File | Setup | Node.js, Wrangler, and Cloudflare account prerequisites (placeholder) |
-| `installation.md` | File | Setup | Cloning the repository and installing dependencies (placeholder) |
-| `first-time-setup.md` | File | Setup | Creating D1 database, R2 bucket, applying `schema.sql`, and local `.dev.vars` (placeholder) |
-| `deployment.md` | File | Setup | Setting production Wrangler secrets, deploying, and activating the secret URL (placeholder) |
+| `index.md` | File | Active | Getting started overview and section index |
+| `system-requirements.md` | File | Active | Node.js, Wrangler, and Cloudflare account prerequisites |
+| `installation.md` | File | Active | Cloning the repository and installing dependencies |
+| `first-time-setup.md` | File | Active | First-run Node/Control Panel setup and Cloudflare D1/R2 setup |
+| `deployment.md` | File | Active | Production secrets, Node deployment, Cloudflare Workers deployment, and OAuth callback checklist |

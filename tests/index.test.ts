@@ -101,4 +101,22 @@ describe("HTTP Gateway (src/index.ts)", () => {
     expect(bodyText).toContain("mcp-nexus");
     expect(bodyText).toContain(APP_VERSION);
   });
+
+  it("serves Control Panel HTML on /admin without secrets and redirects browser Accept:text/html on /", async () => {
+    const env = createTestEnv({ ADMIN_PASSWORD: "super-secret-admin-pw" });
+    const adminRes = await app.request("/admin", {}, env);
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.headers.get("content-security-policy")).toContain("default-src 'self'");
+    const html = await adminRes.text();
+    expect(html).not.toContain(env.SECRET_SLUG);
+    expect(html).not.toContain("super-secret-admin-pw");
+
+    const browserRoot = await app.request(
+      "/",
+      { headers: { accept: "text/html" } },
+      env,
+    );
+    expect(browserRoot.status).toBe(302);
+    expect(browserRoot.headers.get("location")).toBe("/admin");
+  });
 });

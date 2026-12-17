@@ -2,9 +2,12 @@
 
 import type {
   CachedToolSchema,
+  McpServerRecord,
   ProxyToolCallResult,
   TransportType,
 } from "../types";
+import { redactSensitiveText } from "../utils/crypto";
+import { resolveServerAuthHeader } from "./oauth";
 import {
   connectWithDualTransport,
   type ResolvedTransport,
@@ -148,5 +151,66 @@ export async function executeRemoteTool(params: {
     };
   } finally {
     await cleanup();
+  }
+}
+
+export async function discoverRemoteMcpForRecord(params: {
+  db: D1Database;
+  record: McpServerRecord;
+  encryptionKey?: string;
+}): Promise<{
+  tools: CachedToolSchema[];
+  resolvedTransport: ResolvedTransport;
+}> {
+  const { authHeader, secretsToRedact } = await resolveServerAuthHeader({
+    db: params.db,
+    record: params.record,
+    encryptionKey: params.encryptionKey,
+  });
+
+  try {
+    return await discoverRemoteMcp(
+      params.record.url,
+      authHeader,
+      params.record.transport_type,
+    );
+  } catch (error) {
+    const rawMsg = error instanceof Error ? error.message : String(error);
+    throw new Error(redactSensitiveText(rawMsg, secretsToRedact));
+  }
+}
+
+export async function executeRemoteToolForRecord(params: {
+  db: D1Database;
+  record: McpServerRecord;
+  encryptionKey?: string;
+  toolName: string;
+  args?: Record<string, unknown>;
+}): Promise<{
+  result: ProxyToolCallResult;
+  secretsToRedact: string[];
+}> {
+  const { authHeader, secretsToRedact } = await resolveServerAuthHeader({
+    db: params.db,
+    record: params.record,
+    encryptionKey: params.encryptionKey,
+  });
+
+  try {
+    const result = await executeRemoteTool({
+      url: params.record.url,
+      authHeader,
+      transportType: params.record.transport_type,
+      toolName: params.toolName,
+      args: params.args,
+    });
+
+    return {
+      result,
+      secretsToRedact,
+    };
+  } catch (error) {
+    const rawMsg = error instanceof Error ? error.message : String(error);
+    throw new Error(redactSensitiveText(rawMsg, secretsToRedact));
   }
 }

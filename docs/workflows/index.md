@@ -1,24 +1,23 @@
 # Common Workflows
 
-## 1. Onboard a New Remote MCP Server
-Ask your AI agent to connect a remote server:
-- Call `connect_mcp` with `{ "alias": "github", "url": "https://your-mcp.example.com/mcp", "authHeader": "Bearer <token>" }`.
-- `mcp-nexus` auto-detects Streamable HTTP or SSE, encrypts the token at rest in D1, and caches all discovered tool schemas.
+## 1. Personal Panel + AI Chat Sync
+1. Open `/admin` in your browser, sign in, and click **+ Add MCP** to connect a server (No Auth, Bearer, or OAuth 2.0) into a group such as **Work** or **DevTools**.
+2. Ask your connected AI agent in chat (`list_mcps` -> `call_tool`): every server and OAuth 2.0 token authorized in `/admin` is immediately usable in AI chat.
+3. Conversely, ask your AI agent to add/reorganize MCPs via `connect_mcp` or `edit_mcp`: reload `/admin` to see the updated groups and cached tools visually.
 
-## 2. Refresh Cached Tools Without Re-Entering Credentials
-When a remote MCP server adds or updates tools:
-- Call `connect_mcp` with `{ "alias": "github", "url": "https://your-mcp.example.com/mcp" }` (omitting `authHeader` and leaving `clearAuth` as default `false`).
-- `mcp-nexus` decrypts and reuses the stored credential for discovery and preserves `encrypted_auth` in D1.
+## 2. Connect an OAuth 2.0 Remote MCP Server
+1. Open `/admin` -> **+ Add MCP** -> choose **OAuth 2.0** (`Authorization Code PKCE S256` or `Client Credentials`).
+2. Copy the displayed callback URL (`<origin>/api/oauth/callback`) into your OAuth app settings.
+3. Save and click **Authorize** to sign in; `mcp-nexus` verifies the one-time `state`, exchanges the code with PKCE `code_verifier`, encrypts the tokens at rest, and auto-refreshes tokens before expiry during AI `call_tool` runs.
 
-## 3. Rotate or Remove Stored Credentials
-- **Rotate token:** Call `connect_mcp` with the same `alias` and a new `authHeader`.
-- **Clear token (switch to unauthenticated):** Call `connect_mcp` with the same `alias`, omit `authHeader`, and pass `"clearAuth": true`.
+## 3. Re-Organize Groups or Rename an Alias
+- **In `/admin`:** Click **Edit** on a server row, update **Alias**, **Group**, or **Description**, and save.
+- **In AI chat:** Call `edit_mcp` with `{ "alias": "old-name", "newAlias": "new-name", "group": "Work" }`.
 
-## 4. Context-Safe Discovery When Many Servers Are Connected
-1. Call `list_mcps` with `{ "includeSchemas": false }` to get a compact list of all aliases and tool names/descriptions without full JSON schemas.
-2. Call `list_mcps` with `{ "alias": "github", "includeSchemas": true }` to inspect the full `inputSchema` for only the server you need.
+## 4. Rotate or Clear Stored Credentials
+- **Rotate Bearer token:** Pass a new `authHeader` in `connect_mcp` / `edit_mcp` (or enter a new header in `/admin` -> **Edit**; leaving it blank preserves the existing secret).
+- **Clear auth (switch to No Auth):** Pass `"clearAuth": true` via MCP tool, or select the **No Auth** tab in `/admin` -> **Edit**.
 
-## 5. Read an Oversized Tool Output from R2
-When `call_tool` returns `[Output Offloaded to R2]` with an `R2 Key` (e.g., `outputs/1734...-github-search-a1b2c3d4.txt`) and a `2,000`-char preview:
-- Call `read_r2_output` with `{ "key": "<R2 Key>", "offset": 2000, "limit": 12000 }`.
-- Repeat using the returned `Next Offset` until `Has More` is `false`.
+## 5. Context-Safe Discovery & R2 Inspection
+1. Call `list_mcps` with `{ "group": "Work", "includeSchemas": false }` for a lightweight overview.
+2. When `call_tool` offloads >15,000 characters to R2, call `read_r2_output` (`key`, `offset`, `limit`) in chat or click **Inspect R2 Output** inside `/admin` -> **Activity & R2 Logs**.

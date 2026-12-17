@@ -1,7 +1,8 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Env, McpServerRecord } from "../src/types";
+import type { AuthType, Env, McpServerRecord } from "../src/types";
+import { encryptSecret } from "../src/utils/crypto";
 
 vi.mock("../src/proxy/client", () => ({
   discoverRemoteMcp: vi.fn(),
@@ -28,20 +29,102 @@ function createInMemoryEnv() {
         },
         async run() {
           if (sql.includes("INSERT INTO mcp_servers")) {
-            const [alias, url, transport_type, encrypted_auth, tools_cache] =
-              bound as [string, string, McpServerRecord["transport_type"], string | null, string];
-            const existing = servers.get(alias);
-            servers.set(alias, {
-              id: existing?.id ?? nextId++,
-              alias,
-              url,
-              transport_type,
-              encrypted_auth,
-              tools_cache,
-              status: "active",
-              created_at: existing?.created_at ?? "2026-12-17 00:00:00",
-              updated_at: "2026-12-17 00:00:01",
-            });
+            const existingAlias = String(bound[0]);
+            const existing = servers.get(existingAlias);
+            if (bound.length <= 5) {
+              const [alias, url, transport_type, encrypted_auth, tools_cache] =
+                bound as [string, string, McpServerRecord["transport_type"], string | null, string];
+              servers.set(alias, {
+                id: existing?.id ?? nextId++,
+                alias,
+                group_name: existing?.group_name ?? "General",
+                description: existing?.description ?? "",
+                url,
+                transport_type,
+                auth_type: existing?.auth_type ?? (encrypted_auth ? "bearer" : "none"),
+                encrypted_auth,
+                encrypted_oauth_config: existing?.encrypted_oauth_config ?? null,
+                encrypted_oauth_tokens: existing?.encrypted_oauth_tokens ?? null,
+                oauth_expires_at: existing?.oauth_expires_at ?? null,
+                tools_cache,
+                status: "active",
+                created_at: existing?.created_at ?? "2026-12-17 00:00:00",
+                updated_at: "2026-12-17 00:00:01",
+              });
+            } else {
+              const [
+                alias,
+                group_name,
+                description,
+                url,
+                transport_type,
+                auth_type,
+                encrypted_auth,
+                encrypted_oauth_config,
+                encrypted_oauth_tokens,
+                oauth_expires_at,
+                tools_cache,
+              ] = bound as [
+                string,
+                string,
+                string,
+                string,
+                McpServerRecord["transport_type"],
+                AuthType,
+                string | null,
+                string | null,
+                string | null,
+                string | null,
+                string,
+              ];
+              servers.set(alias, {
+                id: existing?.id ?? nextId++,
+                alias,
+                group_name,
+                description,
+                url,
+                transport_type,
+                auth_type,
+                encrypted_auth,
+                encrypted_oauth_config,
+                encrypted_oauth_tokens,
+                oauth_expires_at,
+                tools_cache,
+                status: "active",
+                created_at: existing?.created_at ?? "2026-12-17 00:00:00",
+                updated_at: "2026-12-17 00:00:01",
+              });
+            }
+            return { success: true, meta: { changes: 1 } };
+          }
+          if (sql.includes("UPDATE mcp_servers")) {
+            const targetAlias = String(bound[bound.length - 1]);
+            const existing = servers.get(targetAlias);
+            if (!existing) return { success: true, meta: { changes: 0 } };
+            const setClause = sql.slice(sql.indexOf("SET ") + 4, sql.indexOf(" WHERE "));
+            const parts = setClause.split(",").map((p) => p.trim());
+            let bindIdx = 0;
+            const updated: McpServerRecord = { ...existing };
+            for (const part of parts) {
+              if (part.startsWith("updated_at")) continue;
+              const col = part.split("=")[0]?.trim();
+              const val = bound[bindIdx++];
+              if (col === "alias") updated.alias = String(val);
+              if (col === "group_name") updated.group_name = String(val);
+              if (col === "description") updated.description = String(val);
+              if (col === "url") updated.url = String(val);
+              if (col === "transport_type") updated.transport_type = val as McpServerRecord["transport_type"];
+              if (col === "auth_type") updated.auth_type = val as AuthType;
+              if (col === "encrypted_auth") updated.encrypted_auth = val as string | null;
+              if (col === "encrypted_oauth_config") updated.encrypted_oauth_config = val as string | null;
+              if (col === "encrypted_oauth_tokens") updated.encrypted_oauth_tokens = val as string | null;
+              if (col === "oauth_expires_at") updated.oauth_expires_at = val as string | null;
+              if (col === "tools_cache") updated.tools_cache = String(val);
+            }
+            if (updated.alias !== targetAlias) {
+              servers.delete(targetAlias);
+            }
+            servers.set(updated.alias, updated);
             return { success: true, meta: { changes: 1 } };
           }
           if (sql.includes("DELETE FROM mcp_servers")) {
@@ -73,14 +156,23 @@ function createInMemoryEnv() {
         },
         async all() {
           if (sql.includes("FROM mcp_servers")) {
+            const filterGroup = sql.includes("AND group_name = ?")
+              ? String(bound[0])
+              : undefined;
             const results = Array.from(servers.values())
+              .filter((row) => !filterGroup || (row.group_name ?? "General") === filterGroup)
               .sort((a, b) => a.alias.localeCompare(b.alias))
               .map((row) => ({
                 id: row.id,
                 alias: row.alias,
+                group_name: row.group_name ?? "General",
+                description: row.description ?? "",
                 url: row.url,
                 transport_type: row.transport_type,
-                has_auth: row.encrypted_auth ? 1 : 0,
+                auth_type: row.auth_type ?? (row.encrypted_auth ? "bearer" : "none"),
+                has_auth: row.encrypted_auth || row.encrypted_oauth_tokens ? 1 : 0,
+                has_oauth_tokens: row.encrypted_oauth_tokens ? 1 : 0,
+                oauth_expires_at: row.oauth_expires_at ?? null,
                 tools_cache: row.tools_cache,
                 status: row.status,
                 created_at: row.created_at,
@@ -349,6 +441,154 @@ describe("Master MCP Server meta-tools", () => {
       });
       expect(disconnectRes.isError).toBeFalsy();
       expect(getText(disconnectRes)).toContain("Disconnected and removed");
+    } finally {
+      await close();
+    }
+  });
+
+  it("edit_mcp renames aliases, moves groups, validates collisions/SSRF, and list_mcps filters by group", async () => {
+    const { env, servers } = createInMemoryEnv();
+    const { client, close } = await connectTestClient(env);
+
+    vi.mocked(discoverRemoteMcp).mockResolvedValue({
+      resolvedTransport: "streamable-http",
+      tools: [{ name: "ping", description: "Ping", inputSchema: { type: "object" } }],
+    });
+
+    try {
+      await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "gh",
+          group: "DevTools",
+          description: "GitHub MCP",
+          url: "https://mcp.github.example/mcp",
+        },
+      });
+      await client.callTool({
+        name: "connect_mcp",
+        arguments: {
+          alias: "notion",
+          group: "Work",
+          description: "Notion MCP",
+          url: "https://mcp.notion.example/mcp",
+        },
+      });
+
+      const workList = await client.callTool({
+        name: "list_mcps",
+        arguments: { group: "Work" },
+      });
+      expect(getText(workList)).toContain("### notion");
+      expect(getText(workList)).not.toContain("### gh");
+
+      const renamed = await client.callTool({
+        name: "edit_mcp",
+        arguments: {
+          alias: "gh",
+          newAlias: "github-main",
+          group: "Work",
+          description: "Moved to Work group",
+        },
+      });
+      expect(renamed.isError).toBeFalsy();
+      expect(servers.has("github-main")).toBe(true);
+      expect(servers.has("gh")).toBe(false);
+      expect(servers.get("github-main")?.group_name).toBe("Work");
+
+      const collision = await client.callTool({
+        name: "edit_mcp",
+        arguments: { alias: "github-main", newAlias: "notion" },
+      });
+      expect(collision.isError).toBe(true);
+      expect(getText(collision)).toContain("already exists");
+
+      const ssrfEdit = await client.callTool({
+        name: "edit_mcp",
+        arguments: { alias: "github-main", url: "http://127.0.0.1:8080/mcp" },
+      });
+      expect(ssrfEdit.isError).toBe(true);
+      expect(getText(ssrfEdit)).toContain("Blocked");
+    } finally {
+      await close();
+    }
+  });
+
+  it("call_tool resolves OAuth 2.0 encrypted tokens and redacts them on execution failure", async () => {
+    const { env, servers } = createInMemoryEnv();
+    const { client, close } = await connectTestClient(env);
+
+    const encConfig = await encryptSecret(
+      JSON.stringify({
+        grantType: "authorization_code",
+        authorizationUrl: "https://auth.notion.example/authorize",
+        tokenUrl: "https://auth.notion.example/token",
+        clientId: "cid-notion",
+        clientSecret: "csec_oauth_secret_val",
+      }),
+      env.ENCRYPTION_KEY,
+    );
+    const encTokens = await encryptSecret(
+      JSON.stringify({
+        accessToken: "oauth_live_bearer_secret",
+        refreshToken: "oauth_live_refresh_secret",
+        tokenType: "Bearer",
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      }),
+      env.ENCRYPTION_KEY,
+    );
+
+    servers.set("notion", {
+      id: 99,
+      alias: "notion",
+      group_name: "Work",
+      description: "Notion workspace",
+      url: "https://mcp.notion.example/mcp",
+      transport_type: "streamable-http",
+      auth_type: "oauth2",
+      encrypted_auth: null,
+      encrypted_oauth_config: encConfig,
+      encrypted_oauth_tokens: encTokens,
+      oauth_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      tools_cache: JSON.stringify([{ name: "search_pages", description: "Search", inputSchema: { type: "object" } }]),
+      status: "active",
+      created_at: "2026-12-17 00:00:00",
+      updated_at: "2026-12-17 00:00:00",
+    });
+
+    vi.mocked(executeRemoteTool).mockResolvedValueOnce({
+      content: [{ type: "text", text: "Found 3 pages" }],
+      isError: false,
+      rawText: "Found 3 pages",
+    });
+
+    try {
+      const ok = await client.callTool({
+        name: "call_tool",
+        arguments: { alias: "notion", toolName: "search_pages", args: { query: "roadmap" } },
+      });
+      expect(ok.isError).toBeFalsy();
+      expect(getText(ok)).toContain("Found 3 pages");
+      expect(vi.mocked(executeRemoteTool)).toHaveBeenCalledWith({
+        url: "https://mcp.notion.example/mcp",
+        authHeader: "Bearer oauth_live_bearer_secret",
+        transportType: "streamable-http",
+        toolName: "search_pages",
+        args: { query: "roadmap" },
+      });
+
+      vi.mocked(executeRemoteTool).mockRejectedValueOnce(
+        new Error("Upstream 401 for oauth_live_bearer_secret and oauth_live_refresh_secret"),
+      );
+      const errRes = await client.callTool({
+        name: "call_tool",
+        arguments: { alias: "notion", toolName: "search_pages", args: {} },
+      });
+      expect(errRes.isError).toBe(true);
+      const errText = getText(errRes);
+      expect(errText).not.toContain("oauth_live_bearer_secret");
+      expect(errText).not.toContain("oauth_live_refresh_secret");
+      expect(errText).toContain("[REDACTED]");
     } finally {
       await close();
     }

@@ -3,20 +3,31 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { discoverRemoteMcp, executeRemoteTool } from "./proxy/client";
+import { resolveServerAuthHeader } from "./proxy/oauth";
+import { validateRemoteMcpUrl } from "./proxy/transport";
 import {
   deleteMcpServer,
   getMcpServerByAlias,
   listMcpServers,
   logToolExecution,
+  normalizeGroupName,
+  updateMcpServerMeta,
   upsertMcpServer,
+  type UpdateMcpServerMetaPatch,
 } from "./storage/d1";
 import { offloadLargeOutputIfNeeded, readR2Output } from "./storage/r2";
-import { APP_VERSION, type Env, type McpServerPublicInfo } from "./types";
 import {
-  decryptSecret,
-  encryptSecret,
-  redactSensitiveText,
-} from "./utils/crypto";
+  APP_VERSION,
+  type AuthType,
+  type Env,
+  type McpServerPublicInfo,
+  type McpServerRecord,
+} from "./types";
+import { encryptSecret, redactSensitiveText } from "./utils/crypto";
+
+const ALIAS_REGEX = /^[a-zA-Z0-9_-]+$/;
+const ALIAS_ERROR_MSG =
+  "Alias may only contain letters, numbers, underscores, and hyphens.";
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -59,15 +70,25 @@ function formatServerSection(
           .join("\n")
       : "  (No cached tools)";
 
-  return [
+  const authModeLabel =
+    srv.auth_type === "oauth2"
+      ? `oauth2 (${srv.oauth_status})`
+      : srv.auth_type;
+
+  const lines = [
     `### ${srv.alias}`,
+    `- Group: ${srv.group_name}`,
+    ...(srv.description ? [`- Description: ${srv.description}`] : []),
     `- URL: ${srv.url}`,
     `- Transport: ${srv.transport_type}`,
+    `- Auth Mode: ${authModeLabel}`,
     `- Auth Configured: ${srv.has_auth ? "yes" : "no"}`,
     `- Updated At: ${srv.updated_at}`,
     `- Tools (${srv.tools.length}):`,
     toolEntries,
-  ].join("\n");
+  ];
+
+  return lines.join("\n");
 }
 
 export function createMasterMcpServer(env: Env): McpServer {
@@ -81,17 +102,16 @@ export function createMasterMcpServer(env: Env): McpServer {
     "connect_mcp",
     {
       description:
-        "Connect or update a remote MCP server by alias and URL. Auto-detects Streamable HTTP or SSE transport, encrypts any authHeader at rest, preserves existing credentials on reconnect unless clearAuth is true, and caches discovered tool schemas in D1.",
+        "Connect or update a remote MCP server by alias and URL. Auto-detects Streamable HTTP or SSE transport, supports group organization and descriptions, encrypts authHeader at rest, preserves existing Bearer or OAuth 2.0 credentials on reconnect unless clearAuth is true, and caches discovered tool schemas in D1.",
       inputSchema: {
         alias: z
           .string()
           .min(1)
           .max(64)
-          .regex(
-            /^[a-zA-Z0-9_-]+$/,
-            "Alias may only contain letters, numbers, underscores, and hyphens.",
-          )
-          .describe('Short unique identifier for the remote MCP (e.g. "github", "notion", "stripe")'),
+          .regex(ALIAS_REGEX, ALIAS_ERROR_MSG)
+          .describe(
+            'Short unique identifier for the remote MCP (e.g. "github", "notion", "stripe")',
+          ),
         url: z
           .string()
           .url()
@@ -99,43 +119,180 @@ export function createMasterMcpServer(env: Env): McpServer {
         authHeader: z
           .string()
           .optional()
-          .describe('Optional full Authorization header value (e.g. "Bearer sk-...")'),
+          .describe(
+            'Optional full Authorization header value (e.g. "Bearer sk-...")',
+          ),
         transport: z
           .enum(["auto", "streamable-http", "sse"])
           .optional()
           .default("auto")
-          .describe('Preferred transport ("auto" probes Streamable HTTP then falls back to SSE)'),
+          .describe(
+            'Preferred transport ("auto" probes Streamable HTTP then falls back to SSE)',
+          ),
         clearAuth: z
           .boolean()
           .optional()
           .default(false)
-          .describe("Set to true to explicitly remove stored authentication credentials when updating an existing alias"),
+          .describe(
+            "Set to true to explicitly remove stored authentication credentials when updating an existing alias",
+          ),
+        group: z
+          .string()
+          .max(40)
+          .optional()
+          .describe(
+            'Optional group name for organizing servers (e.g. "Work", "DevTools"; defaults to "General")',
+          ),
+        description: z
+          .string()
+          .max(500)
+          .optional()
+          .describe("Optional short description of what this remote MCP provides"),
+        authType: z
+          .enum(["none", "bearer", "oauth2"])
+          .optional()
+          .describe(
+            'Optional authentication mode ("none", "bearer", or "oauth2"). Inferred automatically when omitted.',
+          ),
       },
     },
-    async ({ alias, url, authHeader, transport, clearAuth }) => {
+    async ({
+      alias,
+      url,
+      authHeader,
+      transport,
+      clearAuth,
+      group,
+      description,
+      authType,
+    }) => {
       const trimmedAuth = authHeader?.trim();
       const hasNewAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
       let effectiveAuth: string | undefined;
+      const secretsToRedact: Array<string | undefined | null> = [
+        env.SECRET_SLUG,
+        env.ENCRYPTION_KEY,
+        trimmedAuth,
+      ];
 
       try {
+        const normalizedGroup =
+          group !== undefined ? normalizeGroupName(group) : undefined;
+        const normalizedDescription =
+          description !== undefined ? description.trim().slice(0, 500) : undefined;
+
+        if (clearAuth && hasNewAuth) {
+          throw new Error(
+            "Cannot provide both authHeader and clearAuth=true at the same time.",
+          );
+        }
+
+        const existing = await getMcpServerByAlias(env.DB, alias);
+
         let encryptionKey: string | null = null;
-        let preservedEncryptedAuth: string | null = null;
+        let encryptedAuth: string | null = null;
+        let preservedOAuthConfig: string | null | undefined;
+        let preservedOAuthTokens: string | null | undefined;
+        let preservedOAuthExpiresAt: string | null | undefined;
+        let resolvedAuthType: AuthType = "none";
         let authStatusLabel = "no";
 
         if (hasNewAuth && trimmedAuth) {
+          if (authType === "none") {
+            throw new Error(
+              "Cannot provide authHeader when authType is 'none'.",
+            );
+          }
+          if (authType === "oauth2") {
+            throw new Error(
+              "authType 'oauth2' cannot use a static authHeader. Use authType 'bearer', or configure OAuth 2.0 in the Control Panel (/admin).",
+            );
+          }
+
           encryptionKey = requireEncryptionKey(env);
           effectiveAuth = trimmedAuth;
+          encryptedAuth = await encryptSecret(trimmedAuth, encryptionKey);
+          resolvedAuthType = "bearer";
           authStatusLabel = "yes (encrypted at rest)";
-        } else if (!clearAuth) {
-          const existing = await getMcpServerByAlias(env.DB, alias);
-          if (existing?.encrypted_auth) {
-            encryptionKey = requireEncryptionKey(env);
-            effectiveAuth = await decryptSecret(
-              existing.encrypted_auth,
-              encryptionKey,
+          if (existing?.auth_type === "oauth2") {
+            preservedOAuthConfig = null;
+            preservedOAuthTokens = null;
+            preservedOAuthExpiresAt = null;
+          }
+        } else if (clearAuth) {
+          effectiveAuth = undefined;
+          encryptedAuth = null;
+          resolvedAuthType = "none";
+          authStatusLabel = "no";
+          if (existing?.auth_type === "oauth2") {
+            preservedOAuthConfig = null;
+            preservedOAuthTokens = null;
+            preservedOAuthExpiresAt = null;
+          }
+        } else if (existing) {
+          const effectiveRecord: McpServerRecord =
+            existing.auth_type === undefined && existing.encrypted_auth
+              ? { ...existing, auth_type: "bearer" }
+              : existing;
+
+          if (
+            authType === "none" &&
+            (existing.encrypted_auth || existing.auth_type === "oauth2")
+          ) {
+            throw new Error(
+              `MCP '${alias}' has stored credentials; set clearAuth=true to switch authType to 'none'.`,
             );
-            preservedEncryptedAuth = existing.encrypted_auth;
+          }
+
+          if (
+            authType === "oauth2" &&
+            effectiveRecord.auth_type !== "oauth2"
+          ) {
+            throw new Error(
+              `OAuth 2.0 configuration is missing for '${alias}'. Configure OAuth 2.0 client settings in the Control Panel (/admin).`,
+            );
+          }
+
+          const resolved = await resolveServerAuthHeader({
+            db: env.DB,
+            record: effectiveRecord,
+            encryptionKey: env.ENCRYPTION_KEY,
+          });
+          effectiveAuth = resolved.authHeader;
+          secretsToRedact.push(...resolved.secretsToRedact);
+
+          if (effectiveRecord.auth_type === "oauth2") {
+            const refreshedRecord = await getMcpServerByAlias(env.DB, alias);
+            resolvedAuthType = "oauth2";
+            encryptedAuth = existing.encrypted_auth;
+            preservedOAuthConfig =
+              refreshedRecord?.encrypted_oauth_config ??
+              existing.encrypted_oauth_config ??
+              null;
+            preservedOAuthTokens =
+              refreshedRecord?.encrypted_oauth_tokens ??
+              existing.encrypted_oauth_tokens ??
+              null;
+            preservedOAuthExpiresAt =
+              refreshedRecord?.oauth_expires_at ??
+              existing.oauth_expires_at ??
+              null;
+            authStatusLabel = "yes (oauth2 preserved/refreshed)";
+          } else if (existing.encrypted_auth) {
+            resolvedAuthType = "bearer";
+            encryptedAuth = existing.encrypted_auth;
             authStatusLabel = "yes (preserved existing encrypted credential)";
+          }
+        } else {
+          if (authType === "oauth2") {
+            throw new Error(
+              `OAuth 2.0 configuration is required before connecting an OAuth server. Add '${alias}' in the Control Panel (/admin) first.`,
+            );
+          }
+          if (authType === "bearer") {
+            throw new Error(
+              "authType 'bearer' requires a non-empty authHeader.",
+            );
           }
         }
 
@@ -145,19 +302,45 @@ export function createMasterMcpServer(env: Env): McpServer {
           transport,
         );
 
-        const encryptedAuth =
-          hasNewAuth && trimmedAuth && encryptionKey
-            ? await encryptSecret(trimmedAuth, encryptionKey)
-            : preservedEncryptedAuth;
+        const hasExplicitMeta =
+          normalizedGroup !== undefined ||
+          normalizedDescription !== undefined ||
+          authType !== undefined;
+        const hasExistingMeta =
+          existing !== null &&
+          (existing.group_name !== undefined ||
+            existing.description !== undefined ||
+            existing.auth_type === "oauth2");
 
-        await upsertMcpServer(env.DB, {
-          alias,
-          url,
-          transportType: resolvedTransport,
-          encryptedAuth,
-          toolsCache: tools,
-        });
+        if (hasExplicitMeta || hasExistingMeta) {
+          await upsertMcpServer(env.DB, {
+            alias,
+            url,
+            transportType: resolvedTransport,
+            encryptedAuth,
+            toolsCache: tools,
+            groupName: normalizedGroup ?? existing?.group_name,
+            description:
+              normalizedDescription !== undefined
+                ? normalizedDescription
+                : existing?.description,
+            authType: resolvedAuthType,
+            encryptedOAuthConfig: preservedOAuthConfig,
+            encryptedOAuthTokens: preservedOAuthTokens,
+            oauthExpiresAt: preservedOAuthExpiresAt,
+          });
+        } else {
+          await upsertMcpServer(env.DB, {
+            alias,
+            url,
+            transportType: resolvedTransport,
+            encryptedAuth,
+            toolsCache: tools,
+          });
+        }
 
+        const finalGroup =
+          normalizedGroup ?? existing?.group_name ?? "General";
         const toolLines =
           tools.length > 0
             ? tools
@@ -170,8 +353,10 @@ export function createMasterMcpServer(env: Env): McpServer {
 
         const responseText = [
           `Connected MCP server '${alias}' successfully.`,
+          `Group: ${finalGroup}`,
           `URL: ${url}`,
           `Resolved Transport: ${resolvedTransport}`,
+          `Auth Mode: ${resolvedAuthType}`,
           `Auth Configured: ${authStatusLabel}`,
           `Discovered Tools (${tools.length}):`,
           toolLines,
@@ -182,9 +367,7 @@ export function createMasterMcpServer(env: Env): McpServer {
         };
       } catch (error) {
         const safeMessage = getSafeErrorMessage(error, [
-          env.SECRET_SLUG,
-          env.ENCRYPTION_KEY,
-          trimmedAuth,
+          ...secretsToRedact,
           effectiveAuth,
         ]);
         return {
@@ -200,29 +383,310 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
   );
 
-  // 2) list_mcps
+  // 2) edit_mcp
+  server.registerTool(
+    "edit_mcp",
+    {
+      description:
+        "Edit an existing connected remote MCP server (rename alias, move to another group, update description, URL, transport, or authHeader, clear stored credentials, or refresh cached tools).",
+      inputSchema: {
+        alias: z
+          .string()
+          .min(1)
+          .max(64)
+          .describe("Current alias of the MCP server to edit"),
+        newAlias: z
+          .string()
+          .min(1)
+          .max(64)
+          .regex(ALIAS_REGEX, ALIAS_ERROR_MSG)
+          .optional()
+          .describe("Optional new unique alias for renaming this MCP server"),
+        group: z
+          .string()
+          .max(40)
+          .optional()
+          .describe('Optional new group name (empty string resets to "General")'),
+        description: z
+          .string()
+          .max(500)
+          .optional()
+          .describe("Optional updated server description"),
+        url: z
+          .string()
+          .url()
+          .optional()
+          .describe("Optional updated remote MCP endpoint URL (http:// or https://)"),
+        transport: z
+          .enum(["auto", "streamable-http", "sse"])
+          .optional()
+          .describe("Optional updated transport preference"),
+        authHeader: z
+          .string()
+          .optional()
+          .describe("Optional new full Authorization header value (encrypts at rest and switches auth mode to bearer)"),
+        clearAuth: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("Set to true to remove stored credentials and switch auth mode to none"),
+        refreshTools: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe("Set to true to re-connect to the remote server and refresh cached tools"),
+      },
+    },
+    async ({
+      alias,
+      newAlias,
+      group,
+      description,
+      url,
+      transport,
+      authHeader,
+      clearAuth,
+      refreshTools,
+    }) => {
+      const trimmedAuth = authHeader?.trim();
+      const hasNewAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
+      const secretsToRedact: Array<string | undefined | null> = [
+        env.SECRET_SLUG,
+        env.ENCRYPTION_KEY,
+        trimmedAuth,
+      ];
+
+      try {
+        if (clearAuth && hasNewAuth) {
+          throw new Error(
+            "Cannot provide both authHeader and clearAuth=true at the same time.",
+          );
+        }
+
+        const existing = await getMcpServerByAlias(env.DB, alias);
+        if (!existing) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text" as const,
+                text: `MCP server '${alias}' not found. Call list_mcps to see connected servers.`,
+              },
+            ],
+          };
+        }
+
+        const trimmedNewAlias = newAlias?.trim();
+        const hasAliasRename = Boolean(
+          trimmedNewAlias && trimmedNewAlias !== alias,
+        );
+
+        const hasAnyChange =
+          hasAliasRename ||
+          group !== undefined ||
+          description !== undefined ||
+          url !== undefined ||
+          transport !== undefined ||
+          hasNewAuth ||
+          clearAuth ||
+          refreshTools;
+
+        if (!hasAnyChange) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text" as const,
+                text: "No changes provided to edit_mcp. Specify at least one field to update or set refreshTools=true.",
+              },
+            ],
+          };
+        }
+
+        if (hasAliasRename && trimmedNewAlias) {
+          const conflict = await getMcpServerByAlias(env.DB, trimmedNewAlias);
+          if (conflict) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text" as const,
+                  text: `Cannot rename '${alias}' to '${trimmedNewAlias}': an MCP server with alias '${trimmedNewAlias}' already exists.`,
+                },
+              ],
+            };
+          }
+        }
+
+        const normalizedGroup =
+          group !== undefined ? normalizeGroupName(group) : undefined;
+        const normalizedDescription =
+          description !== undefined ? description.trim().slice(0, 500) : undefined;
+
+        if (url !== undefined) {
+          validateRemoteMcpUrl(url);
+        }
+
+        const patch: UpdateMcpServerMetaPatch = {};
+        if (trimmedNewAlias && trimmedNewAlias !== alias) {
+          patch.newAlias = trimmedNewAlias;
+        }
+        if (normalizedGroup !== undefined) {
+          patch.groupName = normalizedGroup;
+        }
+        if (normalizedDescription !== undefined) {
+          patch.description = normalizedDescription;
+        }
+        if (url !== undefined) {
+          patch.url = url;
+        }
+        if (transport !== undefined) {
+          patch.transportType = transport;
+        }
+
+        if (hasNewAuth && trimmedAuth) {
+          const encryptionKey = requireEncryptionKey(env);
+          patch.authType = "bearer";
+          patch.encryptedAuth = await encryptSecret(trimmedAuth, encryptionKey);
+          patch.encryptedOAuthConfig = null;
+          patch.encryptedOAuthTokens = null;
+          patch.oauthExpiresAt = null;
+        } else if (clearAuth) {
+          patch.authType = "none";
+          patch.encryptedAuth = null;
+          patch.encryptedOAuthConfig = null;
+          patch.encryptedOAuthTokens = null;
+          patch.oauthExpiresAt = null;
+        }
+
+        const finalUrl = patch.url ?? existing.url;
+        const finalTransport = patch.transportType ?? existing.transport_type;
+        let discoveredToolsCount: number | undefined;
+
+        if (refreshTools) {
+          const candidateRecord: McpServerRecord = {
+            ...existing,
+            url: finalUrl,
+            transport_type: finalTransport,
+            auth_type: patch.authType ?? existing.auth_type,
+            encrypted_auth:
+              patch.encryptedAuth !== undefined
+                ? patch.encryptedAuth
+                : existing.encrypted_auth,
+            encrypted_oauth_config:
+              patch.encryptedOAuthConfig !== undefined
+                ? patch.encryptedOAuthConfig
+                : existing.encrypted_oauth_config,
+            encrypted_oauth_tokens:
+              patch.encryptedOAuthTokens !== undefined
+                ? patch.encryptedOAuthTokens
+                : existing.encrypted_oauth_tokens,
+            oauth_expires_at:
+              patch.oauthExpiresAt !== undefined
+                ? patch.oauthExpiresAt
+                : existing.oauth_expires_at,
+          };
+
+          const resolved = await resolveServerAuthHeader({
+            db: env.DB,
+            record: candidateRecord,
+            encryptionKey: env.ENCRYPTION_KEY,
+          });
+          secretsToRedact.push(...resolved.secretsToRedact);
+
+          const discovered = await discoverRemoteMcp(
+            finalUrl,
+            resolved.authHeader,
+            finalTransport,
+          );
+          patch.transportType = discovered.resolvedTransport;
+          patch.toolsCache = discovered.tools;
+          discoveredToolsCount = discovered.tools.length;
+        }
+
+        const updated = await updateMcpServerMeta(env.DB, alias, patch);
+        if (!updated) {
+          throw new Error(`Failed to update MCP '${alias}'.`);
+        }
+
+        const finalAlias = patch.newAlias ?? alias;
+        const finalGroup =
+          patch.groupName ?? existing.group_name ?? "General";
+        const finalAuthType: AuthType =
+          patch.authType ??
+          existing.auth_type ??
+          ((patch.encryptedAuth ?? existing.encrypted_auth) ? "bearer" : "none");
+
+        const summaryLines = [
+          `Updated MCP server '${finalAlias}' successfully.`,
+          ...(finalAlias !== alias ? [`Previous Alias: ${alias}`] : []),
+          `Group: ${finalGroup}`,
+          `URL: ${finalUrl}`,
+          `Transport: ${patch.transportType ?? finalTransport}`,
+          `Auth Mode: ${finalAuthType}`,
+          ...(discoveredToolsCount !== undefined
+            ? [`Refreshed Tools: ${discoveredToolsCount}`]
+            : []),
+        ];
+
+        return {
+          content: [{ type: "text" as const, text: summaryLines.join("\n") }],
+        };
+      } catch (error) {
+        const safeMessage = getSafeErrorMessage(error, secretsToRedact);
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: `Failed to edit MCP '${alias}': ${safeMessage}`,
+            },
+          ],
+        };
+      }
+    },
+  );
+
+  // 3) list_mcps
   server.registerTool(
     "list_mcps",
     {
       description:
-        "List currently connected remote MCP servers and their cached tools. Optionally filter by a single alias or set includeSchemas to false for a compact overview without full JSON inputSchemas.",
+        "List currently connected remote MCP servers, their groups, auth modes, and cached tools. Optionally filter by a single alias or group, or set includeSchemas to false for a compact overview.",
       inputSchema: {
         alias: z
           .string()
           .min(1)
           .max(64)
           .optional()
-          .describe("Optional server alias to filter results to a single connected MCP server"),
+          .describe(
+            "Optional server alias to filter results to a single connected MCP server",
+          ),
+        group: z
+          .string()
+          .max(40)
+          .optional()
+          .describe("Optional group name to filter connected MCP servers"),
         includeSchemas: z
           .boolean()
           .optional()
           .default(true)
-          .describe("Whether to include full JSON inputSchema for each tool (default: true; set false for a compact overview)"),
+          .describe(
+            "Whether to include full JSON inputSchema for each tool (default: true; set false for a compact overview)",
+          ),
       },
     },
-    async ({ alias, includeSchemas }) => {
+    async ({ alias, group, includeSchemas }) => {
       try {
-        const allServers = await listMcpServers(env.DB);
+        const trimmedGroup = group?.trim();
+        const normalizedGroup =
+          trimmedGroup && trimmedGroup.length > 0
+            ? normalizeGroupName(trimmedGroup)
+            : undefined;
+
+        const allServers = normalizedGroup
+          ? await listMcpServers(env.DB, { group: normalizedGroup })
+          : await listMcpServers(env.DB);
         const trimmedAlias = alias?.trim();
         const showSchemas = includeSchemas ?? true;
 
@@ -231,7 +695,9 @@ export function createMasterMcpServer(env: Env): McpServer {
           if (!matched) {
             const notFoundHint =
               allServers.length === 0
-                ? "No remote MCP servers are currently connected; use connect_mcp to add one."
+                ? normalizedGroup
+                  ? `No remote MCP servers are currently connected in group '${normalizedGroup}'.`
+                  : "No remote MCP servers are currently connected; use connect_mcp to add one."
                 : "Call list_mcps without an alias to see all connected servers.";
             return {
               isError: true,
@@ -259,11 +725,14 @@ export function createMasterMcpServer(env: Env): McpServer {
         }
 
         if (allServers.length === 0) {
+          const emptyMsg = normalizedGroup
+            ? `No remote MCP servers found in group '${normalizedGroup}'. Use connect_mcp with group="${normalizedGroup}" or edit_mcp to assign servers.`
+            : "No remote MCP servers are currently connected. Use connect_mcp with an alias, URL, and optional authHeader to add one.";
           return {
             content: [
               {
                 type: "text" as const,
-                text: "No remote MCP servers are currently connected. Use connect_mcp with an alias, URL, and optional authHeader to add one.",
+                text: emptyMsg,
               },
             ],
           };
@@ -273,6 +742,9 @@ export function createMasterMcpServer(env: Env): McpServer {
           formatServerSection(srv, showSchemas),
         );
 
+        const groupSuffix = normalizedGroup
+          ? ` in group '${normalizedGroup}'`
+          : "";
         const modeSuffix = showSchemas
           ? ""
           : " [compact mode: inputSchemas omitted — pass alias with includeSchemas=true to inspect full tool schemas]";
@@ -281,7 +753,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [
             {
               type: "text" as const,
-              text: `Connected MCP Servers (${allServers.length})${modeSuffix}:\n\n${sections.join("\n\n")}`,
+              text: `Connected MCP Servers (${allServers.length})${groupSuffix}${modeSuffix}:\n\n${sections.join("\n\n")}`,
             },
           ],
         };
@@ -303,15 +775,21 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
   );
 
-  // 3) call_tool
+  // 4) call_tool
   server.registerTool(
     "call_tool",
     {
       description:
-        "Execute a tool on a connected remote MCP server by alias and toolName. Automatically logs execution telemetry to D1 and offloads outputs exceeding 15,000 characters to R2.",
+        "Execute a tool on a connected remote MCP server by alias and toolName (supports No-Auth, Bearer, and OAuth 2.0 servers). Automatically logs execution telemetry to D1 and offloads outputs exceeding 15,000 characters to R2.",
       inputSchema: {
-        alias: z.string().min(1).describe("Alias of the connected remote MCP server"),
-        toolName: z.string().min(1).describe("Name of the tool to invoke on the remote MCP server"),
+        alias: z
+          .string()
+          .min(1)
+          .describe("Alias of the connected remote MCP server"),
+        toolName: z
+          .string()
+          .min(1)
+          .describe("Name of the tool to invoke on the remote MCP server"),
         args: z
           .record(z.string(), z.unknown())
           .optional()
@@ -321,7 +799,10 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
     async ({ alias, toolName, args }) => {
       const startTime = Date.now();
-      let decryptedAuth: string | undefined;
+      const secretsToRedact: Array<string | undefined | null> = [
+        env.SECRET_SLUG,
+        env.ENCRYPTION_KEY,
+      ];
 
       try {
         const record = await getMcpServerByAlias(env.DB, alias);
@@ -337,28 +818,23 @@ export function createMasterMcpServer(env: Env): McpServer {
           };
         }
 
-        if (record.encrypted_auth) {
-          const encryptionKey = requireEncryptionKey(env);
-          decryptedAuth = await decryptSecret(
-            record.encrypted_auth,
-            encryptionKey,
-          );
-        }
+        const resolvedAuth = await resolveServerAuthHeader({
+          db: env.DB,
+          record,
+          encryptionKey: env.ENCRYPTION_KEY,
+        });
+        secretsToRedact.push(...resolvedAuth.secretsToRedact);
 
         const result = await executeRemoteTool({
           url: record.url,
-          authHeader: decryptedAuth,
+          authHeader: resolvedAuth.authHeader,
           transportType: record.transport_type,
           toolName,
           args,
         });
 
         const safeRawText = result.isError
-          ? redactSensitiveText(result.rawText, [
-              env.SECRET_SLUG,
-              env.ENCRYPTION_KEY,
-              decryptedAuth,
-            ])
+          ? redactSensitiveText(result.rawText, secretsToRedact)
           : result.rawText;
 
         const offloadResult = await offloadLargeOutputIfNeeded(
@@ -386,11 +862,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           content: [{ type: "text" as const, text: responseText }],
         };
       } catch (error) {
-        const safeMessage = getSafeErrorMessage(error, [
-          env.SECRET_SLUG,
-          env.ENCRYPTION_KEY,
-          decryptedAuth,
-        ]);
+        const safeMessage = getSafeErrorMessage(error, secretsToRedact);
         await logToolExecution(env.DB, {
           alias,
           tool_name: toolName,
@@ -413,14 +885,17 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
   );
 
-  // 4) disconnect_mcp
+  // 5) disconnect_mcp
   server.registerTool(
     "disconnect_mcp",
     {
       description:
         "Disconnect and permanently remove a registered remote MCP server, its encrypted credentials, and its cached tool schemas from D1.",
       inputSchema: {
-        alias: z.string().min(1).describe("Alias of the remote MCP server to disconnect"),
+        alias: z
+          .string()
+          .min(1)
+          .describe("Alias of the remote MCP server to disconnect"),
       },
     },
     async ({ alias }) => {
@@ -464,14 +939,19 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
   );
 
-  // 5) read_r2_output
+  // 6) read_r2_output
   server.registerTool(
     "read_r2_output",
     {
       description:
         "Read paginated chunks of an oversized remote tool output that was offloaded to Cloudflare R2.",
       inputSchema: {
-        key: z.string().min(1).describe('Exact R2 object key (starting with "outputs/") returned by call_tool'),
+        key: z
+          .string()
+          .min(1)
+          .describe(
+            'Exact R2 object key (starting with "outputs/") returned by call_tool',
+          ),
         offset: z
           .number()
           .int()
@@ -486,7 +966,9 @@ export function createMasterMcpServer(env: Env): McpServer {
           .max(15000)
           .optional()
           .default(12000)
-          .describe("Maximum number of characters to return (1-15000, default: 12000)"),
+          .describe(
+            "Maximum number of characters to return (1-15000, default: 12000)",
+          ),
       },
     },
     async ({ key, offset, limit }) => {
