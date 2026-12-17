@@ -1197,5 +1197,155 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
       configured: false,
     });
   });
+
+  it("upgrades legacy execution_logs tables missing agent_name column and creates idx_execution_logs_agent_name", async () => {
+    const tmpProject = await mkdtemp(path.join(os.tmpdir(), "mcp-nexus-mah03-mig-"));
+    tempDirs.push(tmpProject);
+    const schemaContent = await readFile(path.resolve(process.cwd(), "schema.sql"), "utf8");
+    const wranglerContent = await readFile(path.resolve(process.cwd(), "wrangler.toml"), "utf8");
+    await writeFile(path.join(tmpProject, "schema.sql"), schemaContent, "utf8");
+    await writeFile(path.join(tmpProject, "wrangler.toml"), wranglerContent, "utf8");
+
+    const executedSql: string[] = [];
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+      const url = new URL(typeof input === "string" ? input : input.url);
+      const rel = url.pathname.replace("/client/v4/accounts/acc-mah03", "");
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+
+      if (method === "GET" && rel === "/d1/database") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: [{ uuid: "d1-mah03-uuid", name: "mcp-nexus-db" }],
+            result_info: { total_pages: 1 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "POST" && rel === "/d1/database/d1-mah03-uuid/query") {
+        const sql = String(body.sql);
+        executedSql.push(sql);
+        if (sql.startsWith("PRAGMA table_info(mcp_servers)")) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              result: [
+                {
+                  results: [
+                    "id",
+                    "alias",
+                    "group_name",
+                    "description",
+                    "url",
+                    "transport_type",
+                    "auth_type",
+                    "encrypted_auth",
+                    "encrypted_oauth_config",
+                    "encrypted_oauth_tokens",
+                    "oauth_expires_at",
+                    "tools_cache",
+                    "status",
+                  ].map((name) => ({ name })),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        if (sql.startsWith("PRAGMA table_info(execution_logs)")) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              result: [
+                {
+                  results: [
+                    "id",
+                    "alias",
+                    "tool_name",
+                    "status",
+                    "duration_ms",
+                    "r2_output_key",
+                    "error_message",
+                    "created_at",
+                  ].map((name) => ({ name })),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ success: true, result: [{ results: [] }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      if (method === "GET" && rel.startsWith("/r2/buckets/")) {
+        return new Response(JSON.stringify({ success: true, result: { name: "mcp-nexus-storage" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      if (method === "GET" && rel === "/pages/projects/mcp-nexus") {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result: {
+              name: "mcp-nexus",
+              deployment_configs: {
+                production: {
+                  compatibility_date: "2025-03-01",
+                  compatibility_flags: ["nodejs_compat"],
+                  d1_databases: { DB: { id: "d1-mah03-uuid" } },
+                  r2_buckets: { STORAGE: { name: "mcp-nexus-storage" } },
+                  env_vars: {
+                    SECRET_SLUG: { type: "secret_text", value: "" },
+                    ENCRYPTION_KEY: { type: "secret_text", value: "" },
+                    ALLOW_ADMIN_SETUP: { type: "plain_text", value: "true" },
+                  },
+                },
+                preview: {
+                  compatibility_date: "2025-03-01",
+                  compatibility_flags: ["nodejs_compat"],
+                  d1_databases: { DB: { id: "d1-mah03-uuid" } },
+                  r2_buckets: { STORAGE: { name: "mcp-nexus-storage" } },
+                  env_vars: {
+                    SECRET_SLUG: { type: "secret_text", value: "" },
+                    ENCRYPTION_KEY: { type: "secret_text", value: "" },
+                    ALLOW_ADMIN_SETUP: { type: "plain_text", value: "true" },
+                  },
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    const result = await runCloudflareAutoSetup({
+      cwd: tmpProject,
+      env: {
+        CLOUDFLARE_API_TOKEN: "cf-tok-mah03",
+        CLOUDFLARE_ACCOUNT_ID: "acc-mah03",
+      },
+      fetchImpl: mockFetch,
+      logger: { log: () => undefined },
+      retryDelayMs: 0,
+    });
+
+    expect(result.schemaResult?.upgradedColumns).toBe(1);
+    expect(executedSql).toContain(
+      "ALTER TABLE execution_logs ADD COLUMN agent_name TEXT NOT NULL DEFAULT '';",
+    );
+    expect(executedSql).toContain(
+      "CREATE INDEX IF NOT EXISTS idx_execution_logs_agent_name ON execution_logs (agent_name);",
+    );
+  });
 });
 

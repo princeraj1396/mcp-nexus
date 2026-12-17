@@ -33,3 +33,7 @@ Index of all implementation and fix logs under `project/logs/`.
 | `pfr-phase-02-runtime-guards-snapshot.md` | File | PFR-Phase-02 | Unbound D1/R2 `503` / MCP `isError` safety guards (`src/admin/routes.ts`, `src/server.ts`) and `adminConfig` persistence parity in `server.ts` |
 | `pfr-phase-03-tests-docs-baseline.md` | File | PFR-Phase-03 | Expanded `tests/cf-pages.test.ts` (`70/70` total suite), synced `docs/` + API contract notes, and `BASELINE-05` freeze |
 | `pfr-patch-01-admin-redirect-bindings.md` | File | PFR-Patch-01 | Fixed `/admin/` trailing-slash redirect, Build #1 `bindingsPending` UI/session detection, and browser any-URL setup redirect while keeping API stealth |
+| `mah-phase-01-oauth-concurrency.md` | File | MAH-Phase-01 | Single-flight OAuth 2.0 refresh coalescing, D1 rotation race recovery, and `401` forced refresh retry (`src/proxy/oauth.ts`, `src/proxy/client.ts`) |
+| `mah-phase-02-transport-retry.md` | File | MAH-Phase-02 | Upstream `429 Retry-After` & `502`/`503`/`504` error classification + 1-time transient retry on idempotent `discoverRemoteMcp` (`src/proxy/transport.ts`, `src/proxy/client.ts`) |
+| `mah-phase-03-agent-context-audit.md` | File | MAH-Phase-03 | Opt-in `?agent`/`?readonly`/`?groups` context, `execution_logs.agent_name` migration + D1 fallback, `call_tool` `401` retry wiring, and Logs UI badge |
+| `mah-phase-04-tests-docs-freeze.md` | File | MAH-Phase-04 | Regression tests across 7 suites (78/78 tests pass), full docs sync, and BASELINE-07 freeze |

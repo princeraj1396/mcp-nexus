@@ -320,4 +320,143 @@ describe("OAuth 2.0 & Multi-Auth Proxy Engine (src/proxy/oauth.ts)", () => {
       }),
     ).rejects.toThrow(/\/admin/);
   });
+
+  it("coalesces concurrent refreshes per alias, recovers from cross-isolate D1 rotation races, and honors forceRefresh", async () => {
+    const oauthConfig: OAuth2Config = {
+      grantType: "authorization_code",
+      authorizationUrl: "https://oauth.example.com/authorize",
+      tokenUrl: "https://oauth.example.com/token",
+      clientId: "cid-concurrent",
+      clientSecret: "csec-concurrent",
+    };
+    const encOAuthConfig = await encryptSecret(JSON.stringify(oauthConfig), ENCRYPTION_KEY);
+    const expiringTokens: OAuth2TokenBundle = {
+      accessToken: "expiring_tok_1",
+      refreshToken: "rotating_refresh_1",
+      tokenType: "Bearer",
+      expiresAt: new Date(Date.now() + 5_000).toISOString(),
+    };
+    const encExpiring = await encryptSecret(JSON.stringify(expiringTokens), ENCRYPTION_KEY);
+
+    const record: McpServerRecord = {
+      id: 7,
+      alias: "slack",
+      group_name: "Work",
+      description: "",
+      url: "https://mcp.slack.example/mcp",
+      transport_type: "streamable-http",
+      auth_type: "oauth2",
+      encrypted_auth: null,
+      encrypted_oauth_config: encOAuthConfig,
+      encrypted_oauth_tokens: encExpiring,
+      oauth_expires_at: expiringTokens.expiresAt ?? null,
+      tools_cache: "[]",
+      status: "active",
+      created_at: "2026-12-17 00:00:00",
+      updated_at: "2026-12-17 00:00:00",
+    };
+
+    let updateCalls = 0;
+    const db = createTokenMockDb(() => {
+      updateCalls++;
+    });
+
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      return new Response(
+        JSON.stringify({
+          access_token: "coalesced_new_tok",
+          refresh_token: "rotating_refresh_2",
+          token_type: "Bearer",
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1) Concurrent calls share one single-flight refresh
+    const [resA, resB] = await Promise.all([
+      resolveServerAuthHeader({ db, record, encryptionKey: ENCRYPTION_KEY }),
+      resolveServerAuthHeader({ db, record, encryptionKey: ENCRYPTION_KEY }),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(updateCalls).toBe(1);
+    expect(resA.authHeader).toBe("Bearer coalesced_new_tok");
+    expect(resB.authHeader).toBe("Bearer coalesced_new_tok");
+
+    // 2) Cross-isolate rotation race: upstream returns invalid_grant, D1 already holds rotated bundle
+    const rotatedBundle: OAuth2TokenBundle = {
+      accessToken: "isolate_rotated_tok",
+      refreshToken: "isolate_rotated_refresh",
+      tokenType: "Bearer",
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    };
+    const encRotated = await encryptSecret(JSON.stringify(rotatedBundle), ENCRYPTION_KEY);
+
+    const raceDb = {
+      prepare(sql: string) {
+        return {
+          bind() {
+            return this;
+          },
+          async run() {
+            return { success: true, meta: { changes: 0 } };
+          },
+          async first() {
+            if (sql.includes("FROM mcp_servers")) {
+              return {
+                ...record,
+                encrypted_oauth_tokens: encRotated,
+                oauth_expires_at: rotatedBundle.expiresAt ?? null,
+              };
+            }
+            return null;
+          },
+          async all() {
+            return { results: [], success: true, meta: { changes: 0 } };
+          },
+        };
+      },
+    } as unknown as D1Database;
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "invalid_grant" }), {
+        status: 400,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const raceRecovered = await resolveServerAuthHeader({
+      db: raceDb,
+      record: { ...record, alias: "slack-race" },
+      encryptionKey: ENCRYPTION_KEY,
+    });
+    expect(raceRecovered.authHeader).toBe("Bearer isolate_rotated_tok");
+
+    // 3) forceRefresh bypasses valid expiresAt
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          access_token: "forced_fresh_tok",
+          refresh_token: "rotating_refresh_3",
+          token_type: "Bearer",
+          expires_in: 3600,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    const forced = await resolveServerAuthHeader({
+      db,
+      record: {
+        ...record,
+        alias: "slack-force",
+        encrypted_oauth_tokens: encRotated,
+        oauth_expires_at: rotatedBundle.expiresAt ?? null,
+      },
+      encryptionKey: ENCRYPTION_KEY,
+      forceRefresh: true,
+    });
+    expect(forced.authHeader).toBe("Bearer forced_fresh_tok");
+  });
 });

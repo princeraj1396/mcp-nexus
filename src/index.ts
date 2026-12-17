@@ -12,7 +12,7 @@ import {
 import { createAdminApiRoutes } from "./admin/routes";
 import { ADMIN_PANEL_CSP, renderAdminPanelHtml } from "./admin/ui";
 import { createMasterMcpServer } from "./server";
-import type { Env } from "./types";
+import type { Env, McpAgentContext } from "./types";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
 const MAX_REQUEST_BODY_BYTES = 1_048_576; // 1 MiB
@@ -143,8 +143,48 @@ app.use("/:secret/*", async (c, next) => {
   await next();
 });
 
+function extractMcpAgentContext(
+  c: Context<{ Bindings: Env }>,
+): McpAgentContext {
+  const rawAgent = c.req.query("agent") ?? c.req.header("x-mcp-agent");
+  const agentName = rawAgent
+    ? rawAgent
+        .trim()
+        .replace(/[^a-zA-Z0-9 _.-]/g, "_")
+        .replace(/\s+/g, " ")
+        .slice(0, 64)
+    : undefined;
+
+  const rawReadOnly =
+    c.req.query("readonly") ?? c.req.header("x-mcp-readonly");
+  const readOnly = rawReadOnly
+    ? ["1", "true", "yes"].includes(rawReadOnly.trim().toLowerCase())
+    : false;
+
+  const rawGroups = c.req.query("groups") ?? c.req.header("x-mcp-groups");
+  const parsedGroups = rawGroups
+    ? Array.from(
+        new Set(
+          rawGroups
+            .split(",")
+            .map((g) => g.trim().replace(/\s+/g, " "))
+            .filter((g) => g.length > 0 && g.length <= 40),
+        ),
+      ).slice(0, 25)
+    : undefined;
+
+  return {
+    ...(agentName && agentName.length > 0 ? { agentName } : {}),
+    ...(readOnly ? { readOnly: true } : {}),
+    ...(parsedGroups && parsedGroups.length > 0
+      ? { allowedGroups: parsedGroups }
+      : {}),
+  };
+}
+
 async function handleMcpRequest(c: Context<{ Bindings: Env }>): Promise<Response> {
-  const server = createMasterMcpServer(c.env);
+  const agentContext = extractMcpAgentContext(c);
+  const server = createMasterMcpServer(c.env, agentContext);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });

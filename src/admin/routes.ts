@@ -1111,6 +1111,7 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
   // 9) GET /api/admin/logs
   router.get("/api/admin/logs", async (c) => {
     const alias = c.req.query("alias")?.trim() || undefined;
+    const agent = c.req.query("agent")?.trim() || undefined;
     const rawLimit = c.req.query("limit");
     let limit = 50;
     if (rawLimit !== undefined) {
@@ -1121,7 +1122,7 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
       limit = Math.min(200, parsed);
     }
 
-    const logs = await listExecutionLogs(c.env.DB, { alias, limit });
+    const logs = await listExecutionLogs(c.env.DB, { alias, agent, limit });
     return c.json({ logs });
   });
 

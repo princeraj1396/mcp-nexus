@@ -21,3 +21,8 @@
 ## 5. Context-Safe Discovery & R2 Inspection
 1. Call `list_mcps` with `{ "group": "Work", "includeSchemas": false }` for a lightweight overview.
 2. When `call_tool` offloads >15,000 characters to R2, call `read_r2_output` (`key`, `offset`, `limit`) in chat or click **Inspect R2 Output** inside `/admin` -> **Activity & R2 Logs**.
+
+## 6. Connect Multiple AI Agents Simultaneously (With Optional Scoping)
+1. **Unrestricted Personal Agent (Claude Desktop / Admin Agent):** Use the standard Gateway URL copied from `/admin`: `https://<host>/<SECRET_SLUG>/mcp`.
+2. **Read-Only IDE Agent (Cursor / Windsurf):** Connect with `https://<host>/<SECRET_SLUG>/mcp?agent=cursor&readonly=true` so the agent can discover and run tools (`list_mcps`, `call_tool`, `read_r2_output`) without modifying/deleting gateway servers, and every call appears with `[agent: cursor]` in `/admin` Logs.
+3. **Project-Scoped Worker Agent:** Connect with `https://<host>/<SECRET_SLUG>/mcp?agent=ci-bot&readonly=true&groups=DevTools` (or pass `x-mcp-agent`, `x-mcp-readonly`, `x-mcp-groups` headers) so the agent only sees and invokes servers in `DevTools`.

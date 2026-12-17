@@ -13,11 +13,23 @@
 | `/api/admin/setup` | `POST` | Same-Origin CSRF + `ALLOW_ADMIN_SETUP=true` | One-time first-run administrator creation (`password >= 8` chars) + sets `HttpOnly` signed session cookie |
 | `/api/admin/login` | `POST` | Same-Origin CSRF + Credentials + Rate Limit | Constant-time login; sets HMAC-SHA256 signed `HttpOnly` session cookie |
 | `/api/admin/logout` | `POST` | Same-Origin CSRF | Clears `mcp_nexus_admin` session cookie |
-| `/api/admin/*` | `GET`/`POST`/`PATCH`/`DELETE` | Valid HMAC Session + Same-Origin CSRF | Control API for overview, servers CRUD/test, OAuth start, execution logs, and R2 inspection |
+| `/api/admin/*` | `GET`/`POST`/`PATCH`/`DELETE` | Valid HMAC Session + Same-Origin CSRF | Control API for overview, servers CRUD/test, OAuth start, execution logs (`GET /api/admin/logs?alias=&agent=&limit=`), and R2 inspection |
 | `/api/oauth/callback` | `GET` | Valid HMAC Session + One-Time `state` | Verifies PKCE OAuth authorization callback, exchanges & encrypts tokens, syncs tools, renders CSP-locked result HTML |
-| `/:secret/mcp` | `ALL` | Constant-time `SECRET_SLUG` | Stateless Master MCP Server (Streamable HTTP) |
-| `/:secret/sse` | `ALL` | Constant-time `SECRET_SLUG` | Stateless Master MCP Server (SSE-compatible path) |
+| `/:secret/mcp` | `ALL` | Constant-time `SECRET_SLUG` | Stateless Master MCP Server (Streamable HTTP; optional `?agent=`, `?readonly=true`, `?groups=`) |
+| `/:secret/sse` | `ALL` | Constant-time `SECRET_SLUG` | Stateless Master MCP Server (SSE-compatible path; optional `?agent=`, `?readonly=true`, `?groups=`) |
 | Any other path | `ALL` | — | Returns `404` `{"error":"Not found"}` |
+
+## Opt-In Per-Agent Scoping (Multi-Agent Environments)
+
+Multiple AI agents (Claude, Cursor, Windsurf, Codex CLI, background workers) can safely share the same `/:secret/mcp` (or `/:secret/sse`) URL simultaneously. If you want per-agent attribution or least-privilege guardrails without modifying global `/admin` settings, append optional query parameters (or headers—query parameters take precedence):
+
+| Query Param | Header Fallback | Behavior |
+| --- | --- | --- |
+| `?agent=<name>` | `x-mcp-agent` | Tags `execution_logs.agent_name` (sanitized up to 64 chars) so `/admin` Logs and `/api/admin/logs?agent=` show which agent ran each call |
+| `?readonly=true` *(or `1`, `yes`)* | `x-mcp-readonly` | Allows `list_mcps`, `call_tool`, and `read_r2_output`, while blocking registry mutations (`connect_mcp`, `edit_mcp`, `disconnect_mcp`) with `isError: true` |
+| `?groups=Work,DevTools` | `x-mcp-groups` | Restricts `list_mcps` and `call_tool` exclusively to servers inside the specified comma-separated groups (max 25 groups, <= 40 chars each) |
+
+Connections that omit these parameters keep full unrestricted administrator tool parity.
 
 ## Security Controls
 

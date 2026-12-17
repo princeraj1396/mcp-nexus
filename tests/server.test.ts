@@ -12,6 +12,7 @@ vi.mock("../src/proxy/client", () => ({
 import { discoverRemoteMcp, executeRemoteTool } from "../src/proxy/client";
 import { createMasterMcpServer } from "../src/server";
 import { LARGE_OUTPUT_THRESHOLD } from "../src/storage/r2";
+import type { McpAgentContext } from "../src/types";
 
 function createInMemoryEnv() {
   const servers = new Map<string, McpServerRecord>();
@@ -133,7 +134,7 @@ function createInMemoryEnv() {
             return { success: true, meta: { changes: existed ? 1 : 0 } };
           }
           if (sql.includes("INSERT INTO execution_logs")) {
-            const [alias, tool_name, status, duration_ms, r2_output_key, error_message] =
+            const [alias, tool_name, status, duration_ms, r2_output_key, error_message, agent_name] =
               bound;
             logs.push({
               alias,
@@ -142,6 +143,7 @@ function createInMemoryEnv() {
               duration_ms,
               r2_output_key,
               error_message,
+              agent_name: typeof agent_name === "string" ? agent_name : "",
             });
             return { success: true, meta: { changes: 1 } };
           }
@@ -216,8 +218,8 @@ function createInMemoryEnv() {
   return { env, servers, logs, r2Store };
 }
 
-async function connectTestClient(env: Env) {
-  const server = createMasterMcpServer(env);
+async function connectTestClient(env: Env, context?: McpAgentContext) {
+  const server = createMasterMcpServer(env, context);
   const client = new Client({ name: "test-client", version: "1.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
@@ -590,6 +592,141 @@ describe("Master MCP Server meta-tools", () => {
       expect(errText).not.toContain("oauth_live_refresh_secret");
       expect(errText).toContain("[REDACTED]");
     } finally {
+      await close();
+    }
+  });
+
+  it("enforces readOnly + allowedGroups McpAgentContext, logs agent_name, and retries call_tool once on 401 oauth2 errors", async () => {
+    const { env, servers, logs } = createInMemoryEnv();
+
+    const encConfig = await encryptSecret(
+      JSON.stringify({
+        grantType: "authorization_code",
+        authorizationUrl: "https://auth.notion.example/authorize",
+        tokenUrl: "https://auth.notion.example/token",
+        clientId: "cid-notion",
+        clientSecret: "csec-notion",
+      }),
+      env.ENCRYPTION_KEY,
+    );
+    const encTokens = await encryptSecret(
+      JSON.stringify({
+        accessToken: "old_revoked_oauth_tok",
+        refreshToken: "refresh_tok_live",
+        tokenType: "Bearer",
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      }),
+      env.ENCRYPTION_KEY,
+    );
+
+    servers.set("notion", {
+      id: 1,
+      alias: "notion",
+      group_name: "Work",
+      description: "",
+      url: "https://mcp.notion.example/mcp",
+      transport_type: "streamable-http",
+      auth_type: "oauth2",
+      encrypted_auth: null,
+      encrypted_oauth_config: encConfig,
+      encrypted_oauth_tokens: encTokens,
+      oauth_expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      tools_cache: JSON.stringify([{ name: "search", inputSchema: { type: "object" } }]),
+      status: "active",
+      created_at: "2026-12-17 00:00:00",
+      updated_at: "2026-12-17 00:00:00",
+    });
+    servers.set("github", {
+      id: 2,
+      alias: "github",
+      group_name: "DevTools",
+      description: "",
+      url: "https://mcp.github.example/mcp",
+      transport_type: "streamable-http",
+      auth_type: "none",
+      encrypted_auth: null,
+      encrypted_oauth_config: null,
+      encrypted_oauth_tokens: null,
+      oauth_expires_at: null,
+      tools_cache: JSON.stringify([{ name: "get_repo", inputSchema: { type: "object" } }]),
+      status: "active",
+      created_at: "2026-12-17 00:00:00",
+      updated_at: "2026-12-17 00:00:00",
+    });
+
+    const { client, close } = await connectTestClient(env, {
+      agentName: "cursor",
+      readOnly: true,
+      allowedGroups: ["Work"],
+    });
+
+    try {
+      // Mutating meta-tools blocked in readOnly mode
+      for (const [toolName, args] of [
+        ["connect_mcp", { alias: "x", url: "https://x.example/mcp" }],
+        ["edit_mcp", { alias: "notion", group: "Other" }],
+        ["disconnect_mcp", { alias: "notion" }],
+      ] as const) {
+        const res = await client.callTool({ name: toolName, arguments: args });
+        expect(res.isError).toBe(true);
+        expect(getText(res)).toContain("Read-only agent mode");
+      }
+
+      // list_mcps only exposes Work servers
+      const listed = await client.callTool({ name: "list_mcps", arguments: {} });
+      expect(getText(listed)).toContain("### notion");
+      expect(getText(listed)).not.toContain("### github");
+
+      // call_tool rejects DevTools server
+      const deniedCall = await client.callTool({
+        name: "call_tool",
+        arguments: { alias: "github", toolName: "get_repo", args: {} },
+      });
+      expect(deniedCall.isError).toBe(true);
+      expect(getText(deniedCall)).toContain("Access denied");
+      expect(vi.mocked(executeRemoteTool)).not.toHaveBeenCalled();
+
+      // call_tool on notion hits 401 -> forceRefresh -> retries once with fresh token -> succeeds + logs agent_name
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              access_token: "fresh_after_401_tok",
+              refresh_token: "refresh_tok_rotated",
+              token_type: "Bearer",
+              expires_in: 3600,
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+        ),
+      );
+
+      vi.mocked(executeRemoteTool)
+        .mockRejectedValueOnce(new Error("HTTP 401 Unauthorized"))
+        .mockResolvedValueOnce({
+          content: [{ type: "text", text: "Recovered result" }],
+          isError: false,
+          rawText: "Recovered result",
+        });
+
+      const okCall = await client.callTool({
+        name: "call_tool",
+        arguments: { alias: "notion", toolName: "search", args: { q: "spec" } },
+      });
+      expect(okCall.isError).toBeFalsy();
+      expect(getText(okCall)).toContain("Recovered result");
+      expect(vi.mocked(executeRemoteTool)).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(executeRemoteTool).mock.calls[0]?.[0]?.authHeader).toBe(
+        "Bearer old_revoked_oauth_tok",
+      );
+      expect(vi.mocked(executeRemoteTool).mock.calls[1]?.[0]?.authHeader).toBe(
+        "Bearer fresh_after_401_tok",
+      );
+      expect(logs).toHaveLength(1);
+      expect(logs[0]?.agent_name).toBe("cursor");
+    } finally {
+      vi.unstubAllGlobals();
       await close();
     }
   });

@@ -424,10 +424,18 @@ export async function deleteMcpServer(
   return (result.meta?.changes ?? 0) > 0;
 }
 
+function isMissingAgentNameColumnError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /no such column:\s*agent_name|has no column named\s+agent_name/i.test(
+    msg,
+  );
+}
+
 export async function logToolExecution(
   db: D1Database,
   log: ExecutionLogInput,
 ): Promise<void> {
+  const agentName = (log.agent_name ?? "").trim().slice(0, 64);
   try {
     await db
       .prepare(
@@ -437,9 +445,10 @@ export async function logToolExecution(
           status,
           duration_ms,
           r2_output_key,
-          error_message
+          error_message,
+          agent_name
         )
-        VALUES (?, ?, ?, ?, ?, ?)`,
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         log.alias,
@@ -448,46 +457,124 @@ export async function logToolExecution(
         log.duration_ms ?? null,
         log.r2_output_key ?? null,
         log.error_message ?? null,
+        agentName,
       )
       .run();
   } catch (error) {
+    if (isMissingAgentNameColumnError(error)) {
+      try {
+        await db
+          .prepare(
+            `INSERT INTO execution_logs (
+              alias,
+              tool_name,
+              status,
+              duration_ms,
+              r2_output_key,
+              error_message
+            )
+            VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            log.alias,
+            log.tool_name,
+            log.status,
+            log.duration_ms ?? null,
+            log.r2_output_key ?? null,
+            log.error_message ?? null,
+          )
+          .run();
+        return;
+      } catch (fallbackError) {
+        console.error(
+          "Failed to write execution_logs entry (legacy fallback):",
+          fallbackError,
+        );
+        return;
+      }
+    }
     console.error("Failed to write execution_logs entry:", error);
   }
 }
 
 export async function listExecutionLogs(
   db: D1Database,
-  options?: { alias?: string; limit?: number },
+  options?: { alias?: string; agent?: string; limit?: number },
 ): Promise<ExecutionLogRecord[]> {
   const rawLimit = options?.limit ?? 50;
   const safeLimit = Number.isFinite(rawLimit)
     ? Math.min(200, Math.max(1, Math.floor(rawLimit)))
     : 50;
   const trimmedAlias = options?.alias?.trim();
+  const trimmedAgent = options?.agent?.trim();
 
-  const result =
-    trimmedAlias && trimmedAlias.length > 0
-      ? await db
-          .prepare(
-            `SELECT id, alias, tool_name, status, duration_ms, r2_output_key, error_message, created_at
-             FROM execution_logs
-             WHERE alias = ?
-             ORDER BY id DESC
-             LIMIT ?`,
-          )
-          .bind(trimmedAlias, safeLimit)
-          .all<ExecutionLogRecord>()
-      : await db
-          .prepare(
-            `SELECT id, alias, tool_name, status, duration_ms, r2_output_key, error_message, created_at
-             FROM execution_logs
-             ORDER BY id DESC
-             LIMIT ?`,
-          )
-          .bind(safeLimit)
-          .all<ExecutionLogRecord>();
+  const clauses: string[] = [];
+  const bindings: unknown[] = [];
 
-  return result.results ?? [];
+  if (trimmedAlias && trimmedAlias.length > 0) {
+    clauses.push("alias = ?");
+    bindings.push(trimmedAlias);
+  }
+  if (trimmedAgent && trimmedAgent.length > 0) {
+    clauses.push("agent_name = ?");
+    bindings.push(trimmedAgent);
+  }
+
+  const whereClause =
+    clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+
+  try {
+    const result = await db
+      .prepare(
+        `SELECT id, alias, tool_name, status, duration_ms, r2_output_key, error_message, agent_name, created_at
+         FROM execution_logs
+         ${whereClause}
+         ORDER BY id DESC
+         LIMIT ?`,
+      )
+      .bind(...bindings, safeLimit)
+      .all<ExecutionLogRecord>();
+
+    return (result.results ?? []).map((row) => ({
+      ...row,
+      agent_name: typeof row.agent_name === "string" ? row.agent_name : "",
+    }));
+  } catch (error) {
+    if (!isMissingAgentNameColumnError(error)) {
+      throw error;
+    }
+
+    if (trimmedAgent && trimmedAgent.length > 0) {
+      return [];
+    }
+
+    const legacyResult =
+      trimmedAlias && trimmedAlias.length > 0
+        ? await db
+            .prepare(
+              `SELECT id, alias, tool_name, status, duration_ms, r2_output_key, error_message, created_at
+               FROM execution_logs
+               WHERE alias = ?
+               ORDER BY id DESC
+               LIMIT ?`,
+            )
+            .bind(trimmedAlias, safeLimit)
+            .all<ExecutionLogRecord>()
+        : await db
+            .prepare(
+              `SELECT id, alias, tool_name, status, duration_ms, r2_output_key, error_message, created_at
+               FROM execution_logs
+               ORDER BY id DESC
+               LIMIT ?`,
+            )
+            .bind(safeLimit)
+            .all<ExecutionLogRecord>();
+
+    return (legacyResult.results ?? []).map((row) => ({
+      ...row,
+      agent_name: "",
+    }));
+  }
 }
 
 export async function saveOAuthState(

@@ -80,7 +80,23 @@ function serializeToolContent(content: unknown): string {
   return safeJsonStringify(content ?? "");
 }
 
-export async function discoverRemoteMcp(
+const DISCOVERY_TRANSIENT_RETRY_DELAY_MS = 250;
+
+function isTransientDiscoveryError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  if (
+    /\b400\b|\b401\b|\b403\b|\b404\b|\b429\b|unauthorized|invalid_token|rate limited|Blocked remote MCP URL target|exceeded maximum redirect limit|Invalid remote MCP URL/i.test(
+      msg,
+    )
+  ) {
+    return false;
+  }
+  return /\b502\b|\b503\b|\b504\b|Bad Gateway|Service Unavailable|Gateway Timeout|fetch failed|network error|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|temporarily unavailable/i.test(
+    msg,
+  );
+}
+
+async function discoverRemoteMcpOnce(
   url: string,
   authHeader?: string,
   preferredTransport: TransportType = "auto",
@@ -119,6 +135,34 @@ export async function discoverRemoteMcp(
   }
 }
 
+export async function discoverRemoteMcp(
+  url: string,
+  authHeader?: string,
+  preferredTransport: TransportType = "auto",
+  options?: { retryDelayMs?: number },
+): Promise<{
+  tools: CachedToolSchema[];
+  resolvedTransport: ResolvedTransport;
+}> {
+  try {
+    return await discoverRemoteMcpOnce(url, authHeader, preferredTransport);
+  } catch (error) {
+    if (!isTransientDiscoveryError(error)) {
+      throw error;
+    }
+
+    const delayMs = Math.max(
+      0,
+      options?.retryDelayMs ?? DISCOVERY_TRANSIENT_RETRY_DELAY_MS,
+    );
+    if (delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+
+    return discoverRemoteMcpOnce(url, authHeader, preferredTransport);
+  }
+}
+
 export async function executeRemoteTool(params: {
   url: string;
   authHeader?: string;
@@ -154,6 +198,11 @@ export async function executeRemoteTool(params: {
   }
 }
 
+function isUnauthorizedRemoteError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /\b401\b|unauthorized|invalid_token/i.test(msg);
+}
+
 export async function discoverRemoteMcpForRecord(params: {
   db: D1Database;
   record: McpServerRecord;
@@ -162,19 +211,41 @@ export async function discoverRemoteMcpForRecord(params: {
   tools: CachedToolSchema[];
   resolvedTransport: ResolvedTransport;
 }> {
-  const { authHeader, secretsToRedact } = await resolveServerAuthHeader({
+  const resolvedAuth = await resolveServerAuthHeader({
     db: params.db,
     record: params.record,
     encryptionKey: params.encryptionKey,
   });
+  const secretsToRedact = [...resolvedAuth.secretsToRedact];
 
   try {
     return await discoverRemoteMcp(
       params.record.url,
-      authHeader,
+      resolvedAuth.authHeader,
       params.record.transport_type,
     );
   } catch (error) {
+    if (params.record.auth_type === "oauth2" && isUnauthorizedRemoteError(error)) {
+      try {
+        const refreshedAuth = await resolveServerAuthHeader({
+          db: params.db,
+          record: params.record,
+          encryptionKey: params.encryptionKey,
+          forceRefresh: true,
+        });
+        secretsToRedact.push(...refreshedAuth.secretsToRedact);
+        return await discoverRemoteMcp(
+          params.record.url,
+          refreshedAuth.authHeader,
+          params.record.transport_type,
+        );
+      } catch (retryError) {
+        const retryMsg =
+          retryError instanceof Error ? retryError.message : String(retryError);
+        throw new Error(redactSensitiveText(retryMsg, secretsToRedact));
+      }
+    }
+
     const rawMsg = error instanceof Error ? error.message : String(error);
     throw new Error(redactSensitiveText(rawMsg, secretsToRedact));
   }
@@ -190,16 +261,17 @@ export async function executeRemoteToolForRecord(params: {
   result: ProxyToolCallResult;
   secretsToRedact: string[];
 }> {
-  const { authHeader, secretsToRedact } = await resolveServerAuthHeader({
+  const resolvedAuth = await resolveServerAuthHeader({
     db: params.db,
     record: params.record,
     encryptionKey: params.encryptionKey,
   });
+  const secretsToRedact = [...resolvedAuth.secretsToRedact];
 
   try {
     const result = await executeRemoteTool({
       url: params.record.url,
-      authHeader,
+      authHeader: resolvedAuth.authHeader,
       transportType: params.record.transport_type,
       toolName: params.toolName,
       args: params.args,
@@ -210,7 +282,36 @@ export async function executeRemoteToolForRecord(params: {
       secretsToRedact,
     };
   } catch (error) {
+    if (params.record.auth_type === "oauth2" && isUnauthorizedRemoteError(error)) {
+      try {
+        const refreshedAuth = await resolveServerAuthHeader({
+          db: params.db,
+          record: params.record,
+          encryptionKey: params.encryptionKey,
+          forceRefresh: true,
+        });
+        secretsToRedact.push(...refreshedAuth.secretsToRedact);
+        const retryResult = await executeRemoteTool({
+          url: params.record.url,
+          authHeader: refreshedAuth.authHeader,
+          transportType: params.record.transport_type,
+          toolName: params.toolName,
+          args: params.args,
+        });
+
+        return {
+          result: retryResult,
+          secretsToRedact,
+        };
+      } catch (retryError) {
+        const retryMsg =
+          retryError instanceof Error ? retryError.message : String(retryError);
+        throw new Error(redactSensitiveText(retryMsg, secretsToRedact));
+      }
+    }
+
     const rawMsg = error instanceof Error ? error.message : String(error);
     throw new Error(redactSensitiveText(rawMsg, secretsToRedact));
   }
 }
+

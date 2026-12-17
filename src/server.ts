@@ -24,6 +24,7 @@ import {
   APP_VERSION,
   type AuthType,
   type Env,
+  type McpAgentContext,
   type McpServerPublicInfo,
   type McpServerRecord,
 } from "./types";
@@ -113,7 +114,65 @@ function formatServerSection(
   return lines.join("\n");
 }
 
-export function createMasterMcpServer(env: Env): McpServer {
+function sanitizeAgentName(raw?: string): string {
+  if (!raw) {
+    return "";
+  }
+  return raw
+    .trim()
+    .replace(/[^a-zA-Z0-9 _.-]/g, "_")
+    .replace(/\s+/g, " ")
+    .slice(0, 64);
+}
+
+function normalizeAllowedGroups(groups?: string[]): Set<string> | null {
+  if (!groups || groups.length === 0) {
+    return null;
+  }
+  const normalized = groups
+    .map((group) => group.trim().replace(/\s+/g, " ").toLowerCase())
+    .filter((group) => group.length > 0);
+  return normalized.length > 0 ? new Set(normalized) : null;
+}
+
+function isGroupAllowed(
+  groupName: string | undefined,
+  allowedGroups: Set<string> | null,
+): boolean {
+  if (!allowedGroups) {
+    return true;
+  }
+  const normalized = (groupName ?? "General")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  return allowedGroups.has(normalized);
+}
+
+function isUnauthorizedRemoteCallError(error: unknown): boolean {
+  return /\b401\b|unauthorized|invalid_token/i.test(getErrorMessage(error));
+}
+
+function readOnlyErrorResponse(toolName: string) {
+  return {
+    isError: true,
+    content: [
+      {
+        type: "text" as const,
+        text: `Read-only agent mode: mutating meta-tool '${toolName}' is disabled for this connection.`,
+      },
+    ],
+  };
+}
+
+export function createMasterMcpServer(
+  env: Env,
+  context?: McpAgentContext,
+): McpServer {
+  const normalizedAgentName = sanitizeAgentName(context?.agentName);
+  const isReadOnly = context?.readOnly === true;
+  const allowedGroupSet = normalizeAllowedGroups(context?.allowedGroups);
+
   const server = new McpServer({
     name: "mcp-nexus",
     version: APP_VERSION,
@@ -188,6 +247,10 @@ export function createMasterMcpServer(env: Env): McpServer {
       description,
       authType,
     }) => {
+      if (isReadOnly) {
+        return readOnlyErrorResponse("connect_mcp");
+      }
+
       const trimmedAuth = authHeader?.trim();
       const hasNewAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
       let effectiveAuth: string | undefined;
@@ -471,6 +534,10 @@ export function createMasterMcpServer(env: Env): McpServer {
       clearAuth,
       refreshTools,
     }) => {
+      if (isReadOnly) {
+        return readOnlyErrorResponse("edit_mcp");
+      }
+
       const trimmedAuth = authHeader?.trim();
       const hasNewAuth = Boolean(trimmedAuth && trimmedAuth.length > 0);
       const secretsToRedact: Array<string | undefined | null> = [
@@ -709,9 +776,14 @@ export function createMasterMcpServer(env: Env): McpServer {
             ? normalizeGroupName(trimmedGroup)
             : undefined;
 
-        const allServers = normalizedGroup
+        const rawServers = normalizedGroup
           ? await listMcpServers(db, { group: normalizedGroup })
           : await listMcpServers(db);
+        const allServers = allowedGroupSet
+          ? rawServers.filter((srv) =>
+              isGroupAllowed(srv.group_name, allowedGroupSet),
+            )
+          : rawServers;
         const trimmedAlias = alias?.trim();
         const showSchemas = includeSchemas ?? true;
 
@@ -844,6 +916,18 @@ export function createMasterMcpServer(env: Env): McpServer {
           };
         }
 
+        if (!isGroupAllowed(record.group_name, allowedGroupSet)) {
+          return {
+            isError: true,
+            content: [
+              {
+                type: "text" as const,
+                text: `Access denied: MCP server '${alias}' belongs to group '${record.group_name ?? "General"}', which is outside this agent's allowed groups.`,
+              },
+            ],
+          };
+        }
+
         const resolvedAuth = await resolveServerAuthHeader({
           db,
           record,
@@ -851,13 +935,49 @@ export function createMasterMcpServer(env: Env): McpServer {
         });
         secretsToRedact.push(...resolvedAuth.secretsToRedact);
 
-        const result = await executeRemoteTool({
-          url: record.url,
-          authHeader: resolvedAuth.authHeader,
-          transportType: record.transport_type,
-          toolName,
-          args,
-        });
+        let result: Awaited<ReturnType<typeof executeRemoteTool>>;
+        try {
+          result = await executeRemoteTool({
+            url: record.url,
+            authHeader: resolvedAuth.authHeader,
+            transportType: record.transport_type,
+            toolName,
+            args,
+          });
+        } catch (firstError) {
+          if (
+            record.auth_type === "oauth2" &&
+            isUnauthorizedRemoteCallError(firstError)
+          ) {
+            const firstSafe = getSafeErrorMessage(firstError, secretsToRedact);
+            try {
+              const refreshedAuth = await resolveServerAuthHeader({
+                db,
+                record,
+                encryptionKey: env.ENCRYPTION_KEY,
+                forceRefresh: true,
+              });
+              secretsToRedact.push(...refreshedAuth.secretsToRedact);
+              result = await executeRemoteTool({
+                url: record.url,
+                authHeader: refreshedAuth.authHeader,
+                transportType: record.transport_type,
+                toolName,
+                args,
+              });
+            } catch (retryError) {
+              const retrySafe = getSafeErrorMessage(
+                retryError,
+                secretsToRedact,
+              );
+              throw new Error(
+                `${retrySafe} (after initial 401: ${firstSafe})`,
+              );
+            }
+          } else {
+            throw firstError;
+          }
+        }
 
         const safeRawText = result.isError
           ? redactSensitiveText(result.rawText, secretsToRedact)
@@ -884,6 +1004,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           duration_ms: Date.now() - startTime,
           r2_output_key: offloadResult.offloaded ? offloadResult.key : null,
           error_message: result.isError ? responseText.slice(0, 500) : null,
+          agent_name: normalizedAgentName,
         });
 
         return {
@@ -901,6 +1022,7 @@ export function createMasterMcpServer(env: Env): McpServer {
               duration_ms: Date.now() - startTime,
               r2_output_key: null,
               error_message: safeMessage.slice(0, 500),
+              agent_name: normalizedAgentName,
             });
           } catch {
             // Preserve structured MCP error response even if audit logging fails
@@ -934,6 +1056,10 @@ export function createMasterMcpServer(env: Env): McpServer {
       },
     },
     async ({ alias }) => {
+      if (isReadOnly) {
+        return readOnlyErrorResponse("disconnect_mcp");
+      }
+
       try {
         const db = requireDbBinding(env);
         const deleted = await deleteMcpServer(db, alias);

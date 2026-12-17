@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { discoverRemoteMcp, executeRemoteTool } from "../src/proxy/client";
 import {
   createSafeFetch,
+  formatUpstreamHttpError,
+  parseRetryAfterSeconds,
   validateRemoteMcpUrl,
 } from "../src/proxy/transport";
 
@@ -131,4 +134,135 @@ describe("transport SSRF & redirect protection", () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(4); // initial + 3 hops
   });
+
+  it("classifies upstream 429 (with Retry-After) and 502/503/504 responses cleanly", async () => {
+    expect(parseRetryAfterSeconds("12")).toBe(12);
+    expect(parseRetryAfterSeconds("0")).toBe(1);
+    expect(parseRetryAfterSeconds("invalid")).toBeNull();
+    expect(parseRetryAfterSeconds(null)).toBeNull();
+    expect(formatUpstreamHttpError(429, "7")).toContain("429 Too Many Requests");
+    expect(formatUpstreamHttpError(429, "7")).toContain("7s");
+    expect(formatUpstreamHttpError(503)).toContain("503 Service Unavailable");
+
+    const cancelSpy = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce({
+        status: 429,
+        headers: new Headers({ "retry-after": "9" }),
+        body: { cancel: cancelSpy } as unknown as ReadableStream,
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 503,
+        headers: new Headers(),
+        body: { cancel: cancelSpy } as unknown as ReadableStream,
+      } as Response);
+
+    vi.stubGlobal("fetch", fetchMock);
+    const safeFetch = createSafeFetch("https://api.example.com");
+
+    await expect(safeFetch("https://api.example.com/mcp")).rejects.toThrow(
+      /429 Too Many Requests.*Retry after ~9s/i,
+    );
+    await expect(safeFetch("https://api.example.com/mcp")).rejects.toThrow(
+      /503 Service Unavailable/i,
+    );
+    expect(cancelSpy).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("retries read-only discoverRemoteMcp once on transient 503 without retrying mutating executeRemoteTool", async () => {
+    let initAttempts = 0;
+    const postMethods: string[] = [];
+
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (method === "GET") {
+        return new Response("", { status: 405 });
+      }
+      if (method === "DELETE") {
+        return new Response("", { status: 204 });
+      }
+
+      const payload = init?.body ? JSON.parse(String(init.body)) : {};
+      postMethods.push(String(payload.method ?? ""));
+
+      if (payload.method === "initialize") {
+        initAttempts += 1;
+        if (initAttempts === 1) {
+          return new Response("bad gateway", { status: 503 });
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: payload.id,
+            result: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              serverInfo: { name: "remote", version: "1.0.0" },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (payload.method === "notifications/initialized") {
+        return new Response("", { status: 202 });
+      }
+
+      if (payload.method === "tools/list") {
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: payload.id,
+            result: {
+              tools: [{ name: "ping", description: "Ping", inputSchema: { type: "object" } }],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      return new Response("", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const discovered = await discoverRemoteMcp(
+      "https://mcp.example.com/mcp",
+      "Bearer tok",
+      "streamable-http",
+      { retryDelayMs: 0 },
+    );
+    expect(discovered.tools).toHaveLength(1);
+    expect(discovered.tools[0].name).toBe("ping");
+    expect(initAttempts).toBe(2);
+    expect(postMethods).toEqual([
+      "initialize",
+      "initialize",
+      "notifications/initialized",
+      "tools/list",
+    ]);
+
+    // executeRemoteTool must NEVER auto-retry 503 errors
+    const execFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("upstream unavailable", { status: 503 }));
+    vi.stubGlobal("fetch", execFetch);
+
+    await expect(
+      executeRemoteTool({
+        url: "https://mcp.example.com/mcp",
+        authHeader: "Bearer tok",
+        transportType: "streamable-http",
+        toolName: "create_issue",
+        args: { title: "dup check" },
+      }),
+    ).rejects.toThrow(/503 Service Unavailable/);
+    expect(execFetch).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

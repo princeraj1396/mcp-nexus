@@ -258,12 +258,19 @@ function createAdminTestEnv(overrides?: Partial<Env>) {
             };
           }
           if (sql.includes("FROM execution_logs")) {
-            const hasAlias = sql.includes("WHERE alias = ?");
-            const aliasFilter = hasAlias ? String(bound[0]) : undefined;
-            const limit = Number(hasAlias ? (bound[1] ?? 50) : (bound[0] ?? 50));
+            const hasAlias = sql.includes("alias = ?");
+            const hasAgent = sql.includes("agent_name = ?");
+            let idx = 0;
+            const aliasFilter = hasAlias ? String(bound[idx++]) : undefined;
+            const agentFilter = hasAgent ? String(bound[idx++]) : undefined;
+            const limit = Number(bound[idx] ?? 50);
             return {
               results: logs
-                .filter((l) => !aliasFilter || l.alias === aliasFilter)
+                .filter(
+                  (l) =>
+                    (!aliasFilter || l.alias === aliasFilter) &&
+                    (!agentFilter || (l.agent_name ?? "") === agentFilter),
+                )
                 .slice()
                 .reverse()
                 .slice(0, limit),
@@ -670,6 +677,16 @@ describe("Admin Auth, Control API, OAuth Callback & Web UI", () => {
       duration_ms: 42,
       r2_output_key: "outputs/sample-log.txt",
       error_message: null,
+      agent_name: "cursor",
+    });
+    addLog({
+      alias: "notion",
+      tool_name: "create_page",
+      status: "success",
+      duration_ms: 55,
+      r2_output_key: null,
+      error_message: null,
+      agent_name: "claude",
     });
 
     const logsRes = await app.request(
@@ -677,7 +694,19 @@ describe("Admin Auth, Control API, OAuth Callback & Web UI", () => {
       { headers: { host: "localhost", cookie } },
       env,
     );
-    expect(((await logsRes.json()) as { logs: unknown[] }).logs).toHaveLength(1);
+    expect(((await logsRes.json()) as { logs: unknown[] }).logs).toHaveLength(2);
+
+    const agentLogsRes = await app.request(
+      "http://localhost/api/admin/logs?agent=cursor",
+      { headers: { host: "localhost", cookie } },
+      env,
+    );
+    const agentLogsJson = (await agentLogsRes.json()) as {
+      logs: Array<{ tool_name: string; agent_name?: string }>;
+    };
+    expect(agentLogsJson.logs).toHaveLength(1);
+    expect(agentLogsJson.logs[0].agent_name).toBe("cursor");
+    expect(agentLogsJson.logs[0].tool_name).toBe("search");
 
     const r2Res = await app.request(
       "http://localhost/api/admin/r2?key=outputs%2Fsample-log.txt&offset=0&limit=5",

@@ -17,3 +17,6 @@ By default, `server.ts` runs in-memory D1/R2 mocks for zero-config startup. Set 
 
 ### Can I use both Streamable HTTP and SSE remote MCP servers?
 Yes. In `"auto"` mode (default), `mcp-nexus` tries Streamable HTTP first and falls back to SSE automatically.
+
+### Can I connect multiple AI agents to `mcp-nexus` at the same time?
+Yes. `/:secret/mcp` and `/:secret/sse` use stateless per-request transports (`WebStandardStreamableHTTPServerTransport`), so Claude Desktop, Cursor, Windsurf, Cline, and background agents can run concurrently. Concurrent OAuth 2.0 refreshes on the same alias are coalesced single-flight per isolate (`inFlightOAuthRefreshes`) with cross-isolate D1 rotation recovery and automatic 1-time `401` retry. Optionally append `?agent=<name>&readonly=true&groups=Work` to attribute runs in Logs or enforce per-agent read-only / group isolation.

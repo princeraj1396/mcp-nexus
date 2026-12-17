@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   deleteMcpServer,
   getMcpServerByAlias,
+  listExecutionLogs,
   listMcpServers,
   logToolExecution,
   upsertMcpServer,
@@ -147,5 +148,61 @@ describe("D1 storage queries", () => {
     ).resolves.toBeUndefined();
 
     expect(errorSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("records agent_name and falls back safely on un-migrated execution_logs tables", async () => {
+    const legacyCalls: string[] = [];
+    const legacyDb = {
+      prepare(sql: string) {
+        return {
+          bind(...args: unknown[]) {
+            legacyCalls.push(`${sql.trim().split(/\s+/)[0]}:${args.length}`);
+            return this;
+          },
+          async run() {
+            if (sql.includes("agent_name")) {
+              throw new Error("no such column: agent_name");
+            }
+            return { success: true, meta: { changes: 1 } };
+          },
+          async all() {
+            if (sql.includes("agent_name")) {
+              throw new Error("D1_ERROR: table execution_logs has no column named agent_name");
+            }
+            return {
+              results: [
+                {
+                  id: 10,
+                  alias: "github",
+                  tool_name: "get_repo",
+                  status: "success",
+                  duration_ms: 21,
+                  r2_output_key: null,
+                  error_message: null,
+                  created_at: "2026-12-17 00:00:00",
+                },
+              ],
+            };
+          },
+        };
+      },
+    } as unknown as D1Database;
+
+    await logToolExecution(legacyDb, {
+      alias: "github",
+      tool_name: "get_repo",
+      status: "success",
+      duration_ms: 21,
+      agent_name: "cursor",
+    });
+    expect(legacyCalls).toEqual(["INSERT:7", "INSERT:6"]);
+
+    const fallbackLogs = await listExecutionLogs(legacyDb, { alias: "github", limit: 10 });
+    expect(fallbackLogs).toHaveLength(1);
+    expect(fallbackLogs[0].agent_name).toBe("");
+
+    // When filtering specifically by agent on an un-migrated DB, return [] cleanly
+    const agentScopedLogs = await listExecutionLogs(legacyDb, { agent: "cursor" });
+    expect(agentScopedLogs).toEqual([]);
   });
 });

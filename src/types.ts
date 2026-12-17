@@ -94,6 +94,7 @@ export interface ExecutionLogInput {
   duration_ms?: number | null;
   r2_output_key?: string | null;
   error_message?: string | null;
+  agent_name?: string | null;
 }
 
 export interface ExecutionLogRecord {
@@ -104,7 +105,14 @@ export interface ExecutionLogRecord {
   duration_ms: number | null;
   r2_output_key: string | null;
   error_message: string | null;
+  agent_name?: string;
   created_at: string;
+}
+
+export interface McpAgentContext {
+  agentName?: string;
+  readOnly?: boolean;
+  allowedGroups?: string[];
 }
 
 export interface OAuthStateRecord {

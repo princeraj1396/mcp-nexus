@@ -21,37 +21,19 @@
 |  - src/admin/auth.ts (HMAC Cookie, PBKDF2 Setup, Rate Limit, Origin CSRF)   |
 |  - src/admin/routes.ts (REST Control API + PKCE OAuth Callback)             |
 |  - src/admin/ui.ts (CSP-locked Self-Contained Control Panel UI)             |
-|  - /:secret/* Guard -> src/server.ts (6 Meta-Tools + Zod Validation)        |
-+----------------------------+-----------------------------+------------------+
-                             |                             |
-                             v                             v
-+------------------------------------+     +----------------------------------+
-|     Storage & Web Crypto Layer     |     |    Multi-Auth Remote Proxy       |
-|  - src/storage/d1.ts (D1 queries)  |     |  - src/proxy/oauth.ts            |
-|  - src/storage/r2.ts (R2 offload)  |     |  - src/proxy/transport.ts        |
-|  - src/utils/crypto.ts (AES-GCM,   |     |  - src/proxy/client.ts           |
-|    HMAC-SHA256, PBKDF2, Redact)    |     |  (None / Bearer / OAuth 2.0 +    |
-+-----+----------------------+-------+     |   Streamable HTTP -> SSE)        |
-      |                      |             +----------------+-----------------+
-      v                      v                              |
-+-------------+       +--------------+                      v
-| D1 (env.DB) |       | R2 (STORAGE) |         Remote MCP & OAuth Providers
-| - mcp_servers       | - outputs/   |         (SSRF & Redirect Protected)
-| - oauth_states      |   (>15k char)|
-| - execution_logs    +--------------+
-| - admin_config|
-+---------------+
-```
+| `/:secret/*` Guard -> `src/server.ts` (`McpAgentContext` + 6 Meta-Tools + Zod) |
 
 ---
 
-## 2. Master Meta-Tools Specification (`src/server.ts`)
+## 2. Master Meta-Tools & Opt-In Multi-Agent Scoping (`src/index.ts`, `src/server.ts`)
 
-1. **`connect_mcp(alias, url, authHeader?, transport?, clearAuth?, group?, description?, authType?)`** — Registers/updates a remote server, auto-detects Streamable HTTP / SSE, encrypts credentials, caches tool schemas, assigns group & description, and preserves stored Bearer/OAuth credentials on reconnect unless `clearAuth: true`.
-2. **`edit_mcp(alias, newAlias?, group?, description?, url?, transport?, authHeader?, clearAuth?, refreshTools?)`** — Renames aliases safely, moves between groups, edits descriptions/URLs/transport, updates or clears Bearer auth, and optionally re-probes tools.
-3. **`list_mcps(alias?, includeSchemas?, group?)`** — Lists registered servers with optional single-alias or group filtering, compact mode (`includeSchemas: false`), `Group`, `Auth Mode` (`oauth2 (connected|pending|expired)` / `bearer` / `none`), and zero secret leakage.
-4. **`call_tool(alias, toolName, args?)`** — Resolves auth via `resolveServerAuthHeader(...)` (including automatic 60s pre-expiry OAuth 2.0 refresh rotation), executes the remote tool, logs telemetry in `execution_logs`, offloads payloads `> 15,000` chars to R2, and scrubs all secrets.
-5. **`disconnect_mcp(alias)`** — Deletes a server row and its encrypted credentials/OAuth config/tokens from D1.
+Incoming MCP requests to `/:secret/mcp` or `/:secret/sse` optionally accept per-agent query parameters (`?agent=`, `?readonly=true|1|yes`, `?groups=Work,DevTools`) or headers (`x-mcp-agent`, `x-mcp-readonly`, `x-mcp-groups`). Connections without these parameters retain full unrestricted behavior.
+
+1. **`connect_mcp(alias, url, authHeader?, transport?, clearAuth?, group?, description?, authType?)`** — Registers/updates a remote server, auto-detects Streamable HTTP / SSE (with 1-time transient `502`/`503`/`504` retry on idempotent discovery), encrypts credentials, caches tool schemas, assigns group & description, and preserves stored Bearer/OAuth credentials on reconnect unless `clearAuth: true`. *(Blocked cleanly when `?readonly=true`.)*
+2. **`edit_mcp(alias, newAlias?, group?, description?, url?, transport?, authHeader?, clearAuth?, refreshTools?)`** — Renames aliases safely, moves between groups, edits descriptions/URLs/transport, updates or clears Bearer auth, and optionally re-probes tools. *(Blocked cleanly when `?readonly=true`.)*
+3. **`list_mcps(alias?, includeSchemas?, group?)`** — Lists registered servers with optional single-alias or group filtering (scoped automatically when `?groups=` is active), compact mode (`includeSchemas: false`), `Group`, `Auth Mode` (`oauth2 (connected|pending|expired)` / `bearer` / `none`), and zero secret leakage.
+4. **`call_tool(alias, toolName, args?)`** — Enforces `?groups=` scope if present, resolves auth via single-flight `resolveServerAuthHeader(...)` (coalescing concurrent OAuth 2.0 refreshes + automatic 1-time `401` forced refresh retry), executes the remote tool, logs telemetry (`alias`, `agent_name`, `duration_ms`, `r2_output_key`) in `execution_logs`, offloads payloads `> 15,000` chars to R2, and scrubs all secrets.
+5. **`disconnect_mcp(alias)`** — Deletes a server row and its encrypted credentials/OAuth config/tokens from D1. *(Blocked cleanly when `?readonly=true`.)*
 6. **`read_r2_output(key, offset?, limit?)`** — Paginates offloaded R2 outputs safely (`MAX_R2_READ_BYTES = 10 MiB`).
 
 ---
@@ -91,6 +73,7 @@
 | --- | --- | --- | --- |
 | `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Log entry ID |
 | `alias` | `TEXT` | `NOT NULL` | Target server alias |
+| `agent_name` | `TEXT` | `NOT NULL DEFAULT ''` | Optional agent label from `?agent=` or `x-mcp-agent` (`idx_execution_logs_agent_name` created by `cf-auto-setup.mjs`) |
 | `tool_name` | `TEXT` | `NOT NULL` | Executed remote tool name |
 | `status` | `TEXT` | `NOT NULL` | `'success'` or `'error'` |
 | `duration_ms` | `INTEGER` | `NULL` | Execution duration in milliseconds |

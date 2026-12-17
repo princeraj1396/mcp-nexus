@@ -1,6 +1,6 @@
 // OAuth 2.0 (Authorization Code PKCE & Client Credentials), token refresh & unified auth resolver
 
-import { updateOAuthTokens } from "../storage/d1";
+import { getMcpServerByAlias, updateOAuthTokens } from "../storage/d1";
 import type {
   McpServerRecord,
   OAuth2Config,
@@ -363,12 +363,59 @@ export interface ResolvedServerAuth {
   secretsToRedact: string[];
 }
 
+const inFlightOAuthRefreshes = new Map<string, Promise<ResolvedServerAuth>>();
+
+async function tryReadRotatedBundleFromD1(params: {
+  db: D1Database;
+  alias: string;
+  previousEncryptedTokens?: string | null;
+  encryptionKey: string;
+  baseSecrets: string[];
+}): Promise<ResolvedServerAuth | null> {
+  try {
+    const latestRecord = await getMcpServerByAlias(params.db, params.alias);
+    if (
+      !latestRecord?.encrypted_oauth_tokens ||
+      latestRecord.encrypted_oauth_tokens === params.previousEncryptedTokens
+    ) {
+      return null;
+    }
+
+    const latestJson = await decryptSecret(
+      latestRecord.encrypted_oauth_tokens,
+      params.encryptionKey,
+    );
+    const latestBundle = JSON.parse(latestJson) as OAuth2TokenBundle;
+    if (
+      !latestBundle?.accessToken ||
+      isTokenExpiredOrExpiring(
+        latestBundle.expiresAt ?? latestRecord.oauth_expires_at ?? null,
+      )
+    ) {
+      return null;
+    }
+
+    const header = formatAuthorizationHeader(latestBundle);
+    const secrets = [...params.baseSecrets, latestBundle.accessToken, header];
+    if (latestBundle.refreshToken) {
+      secrets.push(latestBundle.refreshToken);
+    }
+    return {
+      authHeader: header,
+      secretsToRedact: secrets,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function resolveServerAuthHeader(params: {
   db: D1Database;
   record: McpServerRecord;
   encryptionKey?: string;
+  forceRefresh?: boolean;
 }): Promise<ResolvedServerAuth> {
-  const { db, record, encryptionKey } = params;
+  const { db, record, encryptionKey, forceRefresh = false } = params;
   const effectiveAuthType =
     record.auth_type ?? (record.encrypted_auth ? "bearer" : "none");
 
@@ -442,6 +489,7 @@ export async function resolveServerAuthHeader(params: {
   }
 
   if (
+    !forceRefresh &&
     currentBundle &&
     currentBundle.accessToken &&
     !isTokenExpiredOrExpiring(
@@ -453,48 +501,85 @@ export async function resolveServerAuthHeader(params: {
     return { authHeader: header, secretsToRedact };
   }
 
-  let refreshedBundle: OAuth2TokenBundle | null = null;
-  if (currentBundle?.refreshToken) {
-    try {
-      refreshedBundle = await refreshAccessToken(
-        parsedConfig,
-        currentBundle.refreshToken,
-      );
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
+  const flightKey = `${record.alias}:${parsedConfig.tokenUrl}:${record.encrypted_oauth_tokens ?? ""}:${forceRefresh ? "force" : "auto"}`;
+  const existingFlight = inFlightOAuthRefreshes.get(flightKey);
+  if (existingFlight) {
+    const coalesced = await existingFlight;
+    return {
+      authHeader: coalesced.authHeader,
+      secretsToRedact: [...coalesced.secretsToRedact],
+    };
+  }
+
+  const refreshPromise = (async (): Promise<ResolvedServerAuth> => {
+    let refreshedBundle: OAuth2TokenBundle | null = null;
+    if (currentBundle?.refreshToken) {
+      try {
+        refreshedBundle = await refreshAccessToken(
+          parsedConfig,
+          currentBundle.refreshToken,
+        );
+      } catch (error) {
+        const rotatedFromD1 = await tryReadRotatedBundleFromD1({
+          db,
+          alias: record.alias,
+          previousEncryptedTokens: record.encrypted_oauth_tokens,
+          encryptionKey,
+          baseSecrets: secretsToRedact,
+        });
+        if (rotatedFromD1) {
+          return rotatedFromD1;
+        }
+
+        const msg = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `OAuth 2.0 token refresh failed for '${record.alias}'. Re-authorize in the Control Panel (/admin). Details: ${redactSensitiveText(msg, secretsToRedact)}`,
+        );
+      }
+    } else if (parsedConfig.grantType === "client_credentials") {
+      refreshedBundle = await fetchClientCredentialsToken(parsedConfig);
+    }
+
+    if (!refreshedBundle) {
       throw new Error(
-        `OAuth 2.0 token refresh failed for '${record.alias}'. Re-authorize in the Control Panel (/admin). Details: ${redactSensitiveText(msg, secretsToRedact)}`,
+        `OAuth 2.0 authorization required or expired for '${record.alias}'. Re-authorize in the Control Panel (/admin).`,
       );
     }
-  } else if (parsedConfig.grantType === "client_credentials") {
-    refreshedBundle = await fetchClientCredentialsToken(parsedConfig);
-  }
 
-  if (!refreshedBundle) {
-    throw new Error(
-      `OAuth 2.0 authorization required or expired for '${record.alias}'. Re-authorize in the Control Panel (/admin).`,
+    const encryptedTokens = await encryptSecret(
+      JSON.stringify(refreshedBundle),
+      encryptionKey,
     );
+    await updateOAuthTokens(
+      db,
+      record.alias,
+      encryptedTokens,
+      refreshedBundle.expiresAt ?? null,
+    );
+
+    const header = formatAuthorizationHeader(refreshedBundle);
+    const allSecrets = [...secretsToRedact, refreshedBundle.accessToken, header];
+    if (refreshedBundle.refreshToken) {
+      allSecrets.push(refreshedBundle.refreshToken);
+    }
+
+    return {
+      authHeader: header,
+      secretsToRedact: allSecrets,
+    };
+  })();
+
+  inFlightOAuthRefreshes.set(flightKey, refreshPromise);
+  try {
+    const resolved = await refreshPromise;
+    return {
+      authHeader: resolved.authHeader,
+      secretsToRedact: [...resolved.secretsToRedact],
+    };
+  } finally {
+    if (inFlightOAuthRefreshes.get(flightKey) === refreshPromise) {
+      inFlightOAuthRefreshes.delete(flightKey);
+    }
   }
-
-  const encryptedTokens = await encryptSecret(
-    JSON.stringify(refreshedBundle),
-    encryptionKey,
-  );
-  await updateOAuthTokens(
-    db,
-    record.alias,
-    encryptedTokens,
-    refreshedBundle.expiresAt ?? null,
-  );
-
-  const header = formatAuthorizationHeader(refreshedBundle);
-  secretsToRedact.push(refreshedBundle.accessToken, header);
-  if (refreshedBundle.refreshToken) {
-    secretsToRedact.push(refreshedBundle.refreshToken);
-  }
-
-  return {
-    authHeader: header,
-    secretsToRedact,
-  };
 }
+

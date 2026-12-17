@@ -1742,17 +1742,40 @@ export function renderAdminPanelHtml(): string {
             var header = document.createElement("div");
             header.style.display = "flex";
             header.style.justifyContent = "space-between";
+            header.style.alignItems = "center";
             header.style.gap = "8px";
+
+            var leftWrap = document.createElement("div");
+            leftWrap.style.display = "flex";
+            leftWrap.style.alignItems = "center";
+            leftWrap.style.gap = "6px";
+            leftWrap.style.flexWrap = "wrap";
+            leftWrap.style.minWidth = "0";
 
             var left = document.createElement("strong");
             left.className = "mono";
             left.textContent = entry.alias + " / " + entry.tool_name;
+            leftWrap.appendChild(left);
+
+            if (entry.agent_name) {
+              var agentTag = document.createElement("span");
+              agentTag.className = "mono";
+              agentTag.style.fontSize = "11.5px";
+              agentTag.style.padding = "1px 6px";
+              agentTag.style.borderRadius = "4px";
+              agentTag.style.background = "var(--surface-subtle)";
+              agentTag.style.border = "1px solid var(--border)";
+              agentTag.style.color = "var(--text-secondary)";
+              agentTag.textContent = "[agent: " + entry.agent_name + "]";
+              leftWrap.appendChild(agentTag);
+            }
 
             var status = document.createElement("span");
             status.className = entry.status === "error" ? "status-danger" : "status-ok";
+            status.style.flexShrink = "0";
             status.textContent = entry.status + (entry.duration_ms != null ? " · " + entry.duration_ms + " ms" : "");
 
-            header.appendChild(left);
+            header.appendChild(leftWrap);
             header.appendChild(status);
             item.appendChild(header);
 

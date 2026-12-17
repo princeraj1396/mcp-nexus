@@ -16,10 +16,54 @@ export interface DualTransportConnection {
 const CONNECTION_TIMEOUT_MS = 12_000;
 const MAX_REDIRECTS = 3;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const TRANSIENT_UPSTREAM_STATUSES = new Set([502, 503, 504]);
 const CLIENT_INFO = {
   name: "mcp-nexus",
   version: APP_VERSION,
 };
+
+export function parseRetryAfterSeconds(rawHeader: string | null): number | null {
+  if (!rawHeader) {
+    return null;
+  }
+  const trimmed = rawHeader.trim();
+  if (!trimmed) {
+    return null;
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number.parseInt(trimmed, 10);
+    if (secs <= 0) {
+      return 1;
+    }
+    return Math.min(3600, secs);
+  }
+  const targetMs = Date.parse(trimmed);
+  if (Number.isFinite(targetMs)) {
+    const diffSecs = Math.ceil((targetMs - Date.now()) / 1000);
+    return Math.min(3600, Math.max(1, diffSecs));
+  }
+  return null;
+}
+
+export function formatUpstreamHttpError(
+  status: number,
+  retryAfterHeader?: string | null,
+): string {
+  if (status === 429) {
+    const retrySec = parseRetryAfterSeconds(retryAfterHeader ?? null);
+    return retrySec !== null
+      ? `Remote MCP rate limited (HTTP 429 Too Many Requests). Retry after ~${retrySec}s.`
+      : "Remote MCP rate limited (HTTP 429 Too Many Requests). Wait briefly before retrying.";
+  }
+
+  const labels: Record<number, string> = {
+    502: "Bad Gateway",
+    503: "Service Unavailable",
+    504: "Gateway Timeout",
+  };
+  const label = labels[status] ?? "Upstream Error";
+  return `Remote MCP upstream unavailable (HTTP ${status} ${label}).`;
+}
 
 function isPrivateIpv4(hostname: string): boolean {
   const parts = hostname.split(".");
@@ -196,6 +240,14 @@ export function createSafeFetch(
       });
 
       if (!REDIRECT_STATUSES.has(response.status)) {
+        if (
+          response.status === 429 ||
+          TRANSIENT_UPSTREAM_STATUSES.has(response.status)
+        ) {
+          const retryAfter = response.headers?.get?.("retry-after") ?? null;
+          void response.body?.cancel?.();
+          throw new Error(formatUpstreamHttpError(response.status, retryAfter));
+        }
         return response;
       }
 
@@ -346,6 +398,14 @@ export async function connectWithDualTransport(
       effectiveAuth,
     );
   } catch (streamableError) {
+    const firstMsg = getErrorMessage(streamableError);
+    if (
+      /\b429\b|rate limited/i.test(firstMsg) ||
+      /\b401\b|unauthorized|invalid_token/i.test(firstMsg)
+    ) {
+      throw streamableError;
+    }
+
     try {
       return await attemptSingleTransport(
         url,
@@ -355,7 +415,7 @@ export async function connectWithDualTransport(
       );
     } catch (sseError) {
       throw new Error(
-        `Failed to connect to remote MCP server "${url.origin}${url.pathname}" via both transports. Streamable HTTP error: ${getErrorMessage(streamableError)} | SSE fallback error: ${getErrorMessage(sseError)}`,
+        `Failed to connect to remote MCP server "${url.origin}${url.pathname}" via both transports. Streamable HTTP error: ${firstMsg} | SSE fallback error: ${getErrorMessage(sseError)}`,
       );
     }
   }

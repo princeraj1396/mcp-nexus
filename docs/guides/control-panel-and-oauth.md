@@ -40,4 +40,4 @@ Click **+ Add MCP** and choose one of three authentication tabs:
 ## 4. Tools, Execution Logs & R2 Output Inspector
 
 - Click **Tools** on any server row to view its cached MCP tool names, descriptions, and JSON `inputSchema`.
-- Click **Activity & R2 Logs** (or **Logs** on mobile) to review recent `call_tool` runs, latency (`ms`), sanitized error messages, and **Inspect R2 Output** buttons that paginate `> 15,000`-char payloads in `4,000`-character chunks directly inside the drawer.
+- Click **Activity & R2 Logs** (or **Logs** on mobile) to review recent `call_tool` runs, subtle `[agent: <name>]` caller badges (when AI agents connect with `?agent=` or `x-mcp-agent`), latency (`ms`), sanitized error messages, and **Inspect R2 Output** buttons that paginate `> 15,000`-char payloads in `4,000`-character chunks directly inside the drawer. You can also query `GET /api/admin/logs?agent=<name>` programmatically.

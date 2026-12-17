@@ -119,4 +119,55 @@ describe("HTTP Gateway (src/index.ts)", () => {
     expect(browserRoot.status).toBe(302);
     expect(browserRoot.headers.get("location")).toBe("/admin");
   });
+
+  it("extracts opt-in ?agent, ?readonly, ?groups query params and x-mcp-* headers for scoped MCP connections", async () => {
+    const queryRes = await app.request(
+      "/valid-secret-slug-123/mcp?agent=cursor&readonly=true&groups=Work,DevTools",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "connect_mcp",
+            arguments: { alias: "blocked-srv", url: "https://example.com/mcp" },
+          },
+        }),
+      },
+      createTestEnv(),
+    );
+    expect(queryRes.status).toBe(200);
+    expect(await queryRes.text()).toContain("Read-only agent mode");
+
+    const headerRes = await app.request(
+      "/valid-secret-slug-123/mcp",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "x-mcp-agent": "claude-code",
+          "x-mcp-readonly": "1",
+          "x-mcp-groups": "Work",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "disconnect_mcp",
+            arguments: { alias: "notion" },
+          },
+        }),
+      },
+      createTestEnv(),
+    );
+    expect(headerRes.status).toBe(200);
+    expect(await headerRes.text()).toContain("Read-only agent mode");
+  });
 });

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS execution_logs (
   duration_ms INTEGER,
   r2_output_key TEXT,
   error_message TEXT,
+  agent_name TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

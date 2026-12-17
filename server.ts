@@ -343,6 +343,7 @@ export function createInMemoryD1(
               duration_ms,
               r2_output_key,
               error_message,
+              agent_name,
             ] = bound;
             logs.push({
               id: nextLogId++,
@@ -355,6 +356,8 @@ export function createInMemoryD1(
                 typeof r2_output_key === "string" ? r2_output_key : null,
               error_message:
                 typeof error_message === "string" ? error_message : null,
+              agent_name:
+                typeof agent_name === "string" ? agent_name : "",
               created_at: formatSqlTimestamp(),
             });
             if (logs.length > 500) {
@@ -498,15 +501,22 @@ export function createInMemoryD1(
           }
 
           if (sql.includes("FROM execution_logs")) {
-            const hasAliasFilter = sql.includes("WHERE alias = ?");
-            const aliasFilter = hasAliasFilter ? String(bound[0]) : undefined;
-            const limit = Number(
-              hasAliasFilter ? (bound[1] ?? 50) : (bound[0] ?? 50),
-            );
+            const hasAliasFilter = sql.includes("alias = ?");
+            const hasAgentFilter = sql.includes("agent_name = ?");
+            let bindIdx = 0;
+            const aliasFilter = hasAliasFilter
+              ? String(bound[bindIdx++])
+              : undefined;
+            const agentFilter = hasAgentFilter
+              ? String(bound[bindIdx++])
+              : undefined;
+            const limit = Number(bound[bindIdx] ?? 50);
             const filtered = logs
               .filter(
                 (entry) =>
-                  aliasFilter === undefined || entry.alias === aliasFilter,
+                  (aliasFilter === undefined || entry.alias === aliasFilter) &&
+                  (agentFilter === undefined ||
+                    (entry.agent_name ?? "") === agentFilter),
               )
               .slice()
               .reverse()

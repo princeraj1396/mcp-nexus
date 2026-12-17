@@ -36,6 +36,13 @@ const REQUIRED_MCP_SERVER_COLUMNS = [
   },
 ];
 
+const REQUIRED_EXECUTION_LOG_COLUMNS = [
+  {
+    name: "agent_name",
+    sql: "ALTER TABLE execution_logs ADD COLUMN agent_name TEXT NOT NULL DEFAULT '';",
+  },
+];
+
 function redactToken(message, token) {
   if (!token) return message;
   return message.split(token).join("[REDACTED]");
@@ -274,6 +281,41 @@ async function applyD1Schema(client, dbUuid, cwd) {
       `/d1/database/${encodeURIComponent(dbUuid)}/query`,
       {
         sql: "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
+      },
+    );
+  }
+
+  const logsPragmaRes = await client.request(
+    "POST",
+    `/d1/database/${encodeURIComponent(dbUuid)}/query`,
+    { sql: "PRAGMA table_info(execution_logs);" },
+  );
+
+  const logsPragmaResult = Array.isArray(logsPragmaRes.data?.result)
+    ? logsPragmaRes.data.result[0]?.results
+    : logsPragmaRes.data?.result?.results;
+  const existingLogCols = new Set(
+    Array.isArray(logsPragmaResult)
+      ? logsPragmaResult.map((col) => String(col.name ?? "")).filter(Boolean)
+      : [],
+  );
+
+  if (existingLogCols.size > 0) {
+    for (const col of REQUIRED_EXECUTION_LOG_COLUMNS) {
+      if (!existingLogCols.has(col.name)) {
+        await client.request(
+          "POST",
+          `/d1/database/${encodeURIComponent(dbUuid)}/query`,
+          { sql: col.sql },
+        );
+        upgradedColumns++;
+      }
+    }
+    await client.request(
+      "POST",
+      `/d1/database/${encodeURIComponent(dbUuid)}/query`,
+      {
+        sql: "CREATE INDEX IF NOT EXISTS idx_execution_logs_agent_name ON execution_logs (agent_name);",
       },
     );
   }

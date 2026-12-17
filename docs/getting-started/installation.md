@@ -15,7 +15,7 @@ npm install
 
 ## 3. Verify TypeScript & Automated Tests
 
-Run the strict TypeScript compiler and the 71-test Vitest suite to verify your local environment:
+Run the strict TypeScript compiler and the 78-test Vitest suite to verify your local environment:
 
 ```bash
 npm run typecheck
@@ -36,6 +36,6 @@ Both commands should exit with status code `0`.
 | `npm run deploy:pages` | `npm run build:pages && node scripts/cf-deploy-pages.mjs` | Auto-provision if needed, build Pages output, and deploy via local Wrangler (`pages deploy`) |
 | `npm run lint` | `tsc --noEmit` | Run strict TypeScript static check |
 | `npm run typecheck` | `tsc --noEmit` | Run strict TypeScript typechecking |
-| `npm test` | `vitest run` | Run all 9 unit & integration test suites (`71` tests) |
+| `npm test` | `vitest run` | Run all 9 unit & integration test suites (`78` tests) |
 
 *(For standalone Cloudflare Workers deployments via `wrangler.toml`, run `npx wrangler d1 execute mcp-nexus-db --remote --file=./schema.sql` and `npx wrangler deploy` directly.)*
