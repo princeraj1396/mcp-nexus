@@ -32,3 +32,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `pfr-phase-01-pages-deploy-autosetup.md` | File | PFR-Phase-01 | Fixed `deploy:pages` (`scripts/cf-deploy-pages.mjs`, `wrangler` devDep) and `cf-auto-setup.mjs` (preview URL inference, D1 pagination, `nodejs_compat`, `ENCRYPTION_KEY` divergence guard) |
 | `pfr-phase-02-runtime-guards-snapshot.md` | File | PFR-Phase-02 | Unbound D1/R2 `503` / MCP `isError` safety guards (`src/admin/routes.ts`, `src/server.ts`) and `adminConfig` persistence parity in `server.ts` |
 | `pfr-phase-03-tests-docs-baseline.md` | File | PFR-Phase-03 | Expanded `tests/cf-pages.test.ts` (`70/70` total suite), synced `docs/` + API contract notes, and `BASELINE-05` freeze |
+| `pfr-patch-01-admin-redirect-bindings.md` | File | PFR-Patch-01 | Fixed `/admin/` trailing-slash redirect, Build #1 `bindingsPending` UI/session detection, and browser any-URL setup redirect while keeping API stealth |

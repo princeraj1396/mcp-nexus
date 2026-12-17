@@ -1049,4 +1049,153 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
       else process.env.SECRET_SLUG = prevSlug;
     }
   });
+
+  it("redirects /admin/ and any-URL browser navigation to /admin while setup or Build #1 bindings are pending, preserving API stealth", async () => {
+    // 1) Simulated Build #1 isolate (DB, ENCRYPTION_KEY, SECRET_SLUG, ALLOW_ADMIN_SETUP not yet attached)
+    const build1Env = {
+      DB: undefined,
+      STORAGE: undefined,
+      SECRET_SLUG: undefined,
+      ENCRYPTION_KEY: undefined,
+    } as unknown as Env;
+
+    const build1Session = await callPages(
+      "https://mcp-nexus.pages.dev/api/admin/session",
+      undefined,
+      build1Env,
+    );
+    expect(build1Session.status).toBe(200);
+    expect(await build1Session.json()).toEqual({
+      authenticated: false,
+      username: null,
+      setupRequired: false,
+      configured: false,
+      bindingsPending: true,
+    });
+
+    // Browser HTML visits to /admin/, /admin/foo, single-segment and multi-segment routes redirect to /admin
+    for (const targetPath of ["/admin/", "/admin/settings", "/setup", "/random/mcp"]) {
+      const res = await callPages(
+        `https://mcp-nexus.pages.dev${targetPath}`,
+        { headers: { accept: "text/html,application/xhtml+xml" } },
+        build1Env,
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe("/admin");
+    }
+
+    // Non-HTML callers still receive stealth 500/404 responses (zero leak of /admin)
+    const apiBuild1 = await callPages(
+      "https://mcp-nexus.pages.dev/wrong-slug/mcp",
+      { method: "POST", headers: { "content-type": "application/json" } },
+      build1Env,
+    );
+    expect(apiBuild1.status).toBe(500);
+    expect(await apiBuild1.json()).toEqual({ error: "Server misconfigured" });
+
+    const apiNotFoundBuild1 = await callPages(
+      "https://mcp-nexus.pages.dev/api/admin/nonexistent",
+      { headers: { accept: "text/html" } },
+      build1Env,
+    );
+    expect(apiNotFoundBuild1.status).toBe(401);
+    expect(apiNotFoundBuild1.headers.get("location")).toBeNull();
+
+    // /admin shell contains pending-bindings guidance and retry button
+    const adminHtmlRes = await callPages("https://mcp-nexus.pages.dev/admin", undefined, build1Env);
+    expect(adminHtmlRes.status).toBe(200);
+    const adminHtml = await adminHtmlRes.text();
+    expect(adminHtml).toContain("Cloudflare Bindings Pending");
+    expect(adminHtml).toContain('id="unconfigured-retry-btn"');
+
+    // 2) After Retry deployment attaches DB/ENCRYPTION_KEY/ALLOW_ADMIN_SETUP=true, setupRequired=true triggers browser any-URL redirects
+    const persistent = createPersistentAdminD1();
+    const retryEnv = createPagesEnv({
+      DB: persistent.db,
+      ALLOW_ADMIN_SETUP: "true",
+    });
+
+    const retrySession = await callPages(
+      "https://mcp-nexus.pages.dev/api/admin/session",
+      undefined,
+      retryEnv,
+    );
+    expect(await retrySession.json()).toEqual({
+      authenticated: false,
+      username: null,
+      setupRequired: true,
+      configured: true,
+    });
+
+    for (const targetPath of ["/admin/", "/dashboard", "/wrong-secret/sse", `/${retryEnv.SECRET_SLUG}/unknown`]) {
+      const res = await callPages(
+        `https://mcp-nexus.pages.dev${targetPath}`,
+        { headers: { accept: "text/html" } },
+        retryEnv,
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe("/admin");
+    }
+
+    const nonHtmlWrongSecret = await callPages(
+      "https://mcp-nexus.pages.dev/wrong-secret/mcp",
+      { headers: { accept: "application/json" } },
+      retryEnv,
+    );
+    expect(nonHtmlWrongSecret.status).toBe(404);
+
+    // 3) Complete admin setup -> any-URL redirect stops (reverts to stealth 404), while /admin/ still redirects cleanly
+    const setupRes = await callPages(
+      "https://mcp-nexus.pages.dev/api/admin/setup",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "mcp-nexus.pages.dev",
+          origin: "https://mcp-nexus.pages.dev",
+        },
+        body: JSON.stringify({
+          username: "admin",
+          password: "FirstAdminPassword!1",
+        }),
+      },
+      retryEnv,
+    );
+    expect(setupRes.status).toBe(200);
+
+    const configuredAdminSlash = await callPages(
+      "https://mcp-nexus.pages.dev/admin/",
+      { headers: { accept: "text/html" } },
+      retryEnv,
+    );
+    expect(configuredAdminSlash.status).toBe(302);
+    expect(configuredAdminSlash.headers.get("location")).toBe("/admin");
+
+    for (const unknownPath of ["/dashboard", "/wrong-secret/mcp"]) {
+      const stealthRes = await callPages(
+        `https://mcp-nexus.pages.dev${unknownPath}`,
+        { headers: { accept: "text/html" } },
+        retryEnv,
+      );
+      expect(stealthRes.status).toBe(404);
+    }
+
+    // 4) When DB/ENCRYPTION_KEY exist but ALLOW_ADMIN_SETUP is disabled & no password, bindingsPending is omitted
+    const disabledSetupEnv = createPagesEnv({
+      DB: createPersistentAdminD1().db,
+      SECRET_SLUG: "disabled-setup-slug-unique",
+    });
+    const disabledSession = await callPages(
+      "https://mcp-nexus.pages.dev/api/admin/session",
+      undefined,
+      disabledSetupEnv,
+    );
+    expect(await disabledSession.json()).toEqual({
+      authenticated: false,
+      username: null,
+      setupRequired: false,
+      configured: false,
+    });
+  });
 });
+

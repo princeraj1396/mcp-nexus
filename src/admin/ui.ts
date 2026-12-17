@@ -884,8 +884,9 @@ export function renderAdminPanelHtml(): string {
   <!-- Unconfigured Notice -->
   <main id="unconfigured-view" class="auth-screen hidden">
     <div class="auth-card">
-      <h1 class="auth-brand">Admin Auth Not Configured</h1>
-      <p class="auth-subtitle">Set ADMIN_PASSWORD and ENCRYPTION_KEY in your environment secrets to unlock the Control Panel.</p>
+      <h1 id="unconfigured-title" class="auth-brand">Admin Auth Not Configured</h1>
+      <p id="unconfigured-subtitle" class="auth-subtitle">Set ADMIN_PASSWORD and ENCRYPTION_KEY in your environment secrets to unlock the Control Panel.</p>
+      <button id="unconfigured-retry-btn" class="btn btn-primary hidden" type="button" style="width: 100%; margin-top: 12px">Check Status Again</button>
     </div>
   </main>
 
@@ -1218,6 +1219,17 @@ export function renderAdminPanelHtml(): string {
             return;
           }
           if (!session.configured) {
+            if (session.bindingsPending) {
+              el("unconfigured-title").textContent = "Cloudflare Bindings Pending";
+              el("unconfigured-subtitle").textContent =
+                "Build #1 provisioned your D1 database, R2 bucket, and encrypted secrets. Open Cloudflare Pages -> Deployments and click Retry deployment once to activate first-run admin setup.";
+              el("unconfigured-retry-btn").classList.remove("hidden");
+            } else {
+              el("unconfigured-title").textContent = "Admin Auth Not Configured";
+              el("unconfigured-subtitle").textContent =
+                "Set ADMIN_PASSWORD and ENCRYPTION_KEY in your environment secrets to unlock the Control Panel.";
+              el("unconfigured-retry-btn").classList.add("hidden");
+            }
             showScreen("unconfigured");
             return;
           }
@@ -1871,6 +1883,9 @@ export function renderAdminPanelHtml(): string {
 
       el("logout-btn").addEventListener("click", handleLogout);
       el("mobile-logout-btn").addEventListener("click", handleLogout);
+      el("unconfigured-retry-btn").addEventListener("click", function () {
+        void bootstrap();
+      });
 
       el("gw-tab-mcp").addEventListener("click", function () {
         state.gatewayProtocol = "mcp";

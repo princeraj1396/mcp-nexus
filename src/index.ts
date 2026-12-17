@@ -7,6 +7,7 @@ import {
   handleAdminLogout,
   handleAdminSession,
   handleAdminSetup,
+  isAdminSetupPending,
 } from "./admin/auth";
 import { createAdminApiRoutes } from "./admin/routes";
 import { ADMIN_PANEL_CSP, renderAdminPanelHtml } from "./admin/ui";
@@ -15,6 +16,23 @@ import type { Env } from "./types";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
 const MAX_REQUEST_BODY_BYTES = 1_048_576; // 1 MiB
+
+function isBrowserHtmlNavigation(c: Context<{ Bindings: Env }>): boolean {
+  const method = c.req.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    return false;
+  }
+  const accept = (c.req.header("accept") ?? "").toLowerCase();
+  if (!accept.includes("text/html")) {
+    return false;
+  }
+  const reqPath = c.req.path;
+  return (
+    reqPath !== "/admin" &&
+    reqPath !== "/health" &&
+    !reqPath.startsWith("/api/")
+  );
+}
 
 function applySecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -56,6 +74,8 @@ app.get("/admin", (c) => {
   c.header("Content-Security-Policy", ADMIN_PANEL_CSP);
   return c.html(renderAdminPanelHtml());
 });
+app.get("/admin/", (c) => c.redirect("/admin", 302));
+app.get("/admin/*", (c) => c.redirect("/admin", 302));
 
 // Redirect browser navigation on root "/" to "/admin"; preserve stealth 404 for non-HTML clients
 app.get("/", (c) => {
@@ -95,11 +115,17 @@ app.use("/:secret/*", async (c, next) => {
 
   const configuredSecret = c.env.SECRET_SLUG;
   if (!configuredSecret || configuredSecret.trim().length === 0) {
+    if (isBrowserHtmlNavigation(c) && (await isAdminSetupPending(c.env))) {
+      return c.redirect("/admin", 302);
+    }
     return c.json({ error: "Server misconfigured" }, 500);
   }
 
   const providedSecret = c.req.param("secret") ?? "";
   if (!constantTimeEqual(providedSecret, configuredSecret)) {
+    if (isBrowserHtmlNavigation(c) && (await isAdminSetupPending(c.env))) {
+      return c.redirect("/admin", 302);
+    }
     return c.json({ error: "Not found" }, 404);
   }
 
@@ -164,8 +190,11 @@ async function handleMcpRequest(c: Context<{ Bindings: Env }>): Promise<Response
 app.all("/:secret/mcp", handleMcpRequest);
 app.all("/:secret/sse", handleMcpRequest);
 
-// Hide all unknown routes with 404
-app.notFound((c) => {
+// Redirect browser HTML navigations to /admin when initial setup is pending; keep stealth 404 otherwise
+app.notFound(async (c) => {
+  if (isBrowserHtmlNavigation(c) && (await isAdminSetupPending(c.env))) {
+    return c.redirect("/admin", 302);
+  }
   return c.json({ error: "Not found" }, 404);
 });
 

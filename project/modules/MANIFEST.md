@@ -25,3 +25,4 @@ Index of all module and code-anatomy documents under `project/modules/`.
 | `pfr-phase-01-pages-deploy-autosetup.md` | File | PFR-Phase-01 | Internal breakdown of `scripts/cf-deploy-pages.mjs` and `scripts/cf-auto-setup.mjs` Pages API/URL/key-guard fixes |
 | `pfr-phase-02-runtime-guards-snapshot.md` | File | PFR-Phase-02 | Internal breakdown of unbound `DB`/`STORAGE` guards in `src/admin/routes.ts` & `src/server.ts`, plus `adminConfig` snapshot persistence in `server.ts` |
 | `pfr-phase-03-tests-docs.md` | File | PFR-Phase-03 | Internal breakdown of `tests/cf-pages.test.ts` (`9` tests covering `PFR-Phase-01..02`) and synced `docs/` + API contracts |
+| `pfr-patch-01-admin-redirect-bindings.md` | File | PFR-Patch-01 | Internal breakdown of `areBindingsPending`/`isAdminSetupPending` (`src/admin/auth.ts`), `#unconfigured-retry-btn` (`src/admin/ui.ts`), `/admin/` + browser setup redirects (`src/index.ts`), and regression test (`tests/cf-pages.test.ts`) |

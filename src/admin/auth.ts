@@ -280,17 +280,36 @@ async function issueSessionCookie(
   );
 }
 
+function areBindingsPending(env: Env): boolean {
+  return (
+    !env?.DB &&
+    !env?.ENCRYPTION_KEY?.trim() &&
+    !env?.ADMIN_PASSWORD?.trim()
+  );
+}
+
+export async function isAdminSetupPending(env: Env): Promise<boolean> {
+  const creds = await getConfiguredAdminCredentials(env);
+  if (creds.mode === "setup_required") {
+    return true;
+  }
+  return creds.mode === "unconfigured" && areBindingsPending(env);
+}
+
 export async function handleAdminSession(
   c: Context<{ Bindings: Env }>,
 ): Promise<Response> {
   const creds = await getConfiguredAdminCredentials(c.env);
   const session = await getAuthenticatedSession(c);
+  const bindingsPending =
+    creds.mode === "unconfigured" && areBindingsPending(c.env);
 
   return c.json({
     authenticated: session !== null,
     username: session?.sub ?? null,
     setupRequired: creds.mode === "setup_required",
     configured: creds.mode !== "unconfigured",
+    ...(bindingsPending ? { bindingsPending: true } : {}),
   });
 }
 
