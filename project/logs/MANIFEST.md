@@ -29,3 +29,6 @@ Index of all implementation and fix logs under `project/logs/`.
 | `cfp-phase-03-cf-auto-setup.md` | File | CFP-Phase-03 | Idempotent Cloudflare API v4 D1/R2 provisioner, schema upgrader, and non-overwriting Pages secret sync (`scripts/cf-auto-setup.mjs`) |
 | `cfp-phase-04-scripts-env-config.md` | File | CFP-Phase-04 | Non-breaking `package.json` Pages scripts (`cf:setup`, `build:pages`, `deploy:pages`) and `.env.example`/`.dev.vars.example` updates |
 | `cfp-phase-05-tests-docs-freeze.md` | File | CFP-Phase-05 | Cloudflare Pages/auto-setup regression tests (`tests/cf-pages.test.ts`), complete docs/project sync, and `BASELINE-04` freeze |
+| `pfr-phase-01-pages-deploy-autosetup.md` | File | PFR-Phase-01 | Fixed `deploy:pages` (`scripts/cf-deploy-pages.mjs`, `wrangler` devDep) and `cf-auto-setup.mjs` (preview URL inference, D1 pagination, `nodejs_compat`, `ENCRYPTION_KEY` divergence guard) |
+| `pfr-phase-02-runtime-guards-snapshot.md` | File | PFR-Phase-02 | Unbound D1/R2 `503` / MCP `isError` safety guards (`src/admin/routes.ts`, `src/server.ts`) and `adminConfig` persistence parity in `server.ts` |
+| `pfr-phase-03-tests-docs-baseline.md` | File | PFR-Phase-03 | Expanded `tests/cf-pages.test.ts` (`70/70` total suite), synced `docs/` + API contract notes, and `BASELINE-05` freeze |

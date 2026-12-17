@@ -1,10 +1,19 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onRequest } from "../functions/[[path]]";
-import { runCloudflareAutoSetup, splitSqlStatements } from "../scripts/cf-auto-setup.mjs";
+import {
+  inferProjectNameFromUrl,
+  runCloudflareAutoSetup,
+  splitSqlStatements,
+} from "../scripts/cf-auto-setup.mjs";
 import { buildPagesOutput } from "../scripts/cf-build-pages.mjs";
+import { buildPagesDeployArgs } from "../scripts/cf-deploy-pages.mjs";
+import { buildNodeEnv, createInMemoryD1, initPersistence } from "../server";
+import { createMasterMcpServer } from "../src/server";
 import { APP_VERSION, type AdminConfigRecord, type Env } from "../src/types";
 
 function formatSqlTimestamp(date: Date = new Date()): string {
@@ -394,11 +403,15 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
         production_branch: string;
         deployment_configs: {
           production: {
+            compatibility_date?: string;
+            compatibility_flags?: string[];
             d1_databases: Record<string, { id: string }>;
             r2_buckets: Record<string, { name: string }>;
             env_vars: Record<string, { type: string; value: string }>;
           };
           preview: {
+            compatibility_date?: string;
+            compatibility_flags?: string[];
             d1_databases: Record<string, { id: string }>;
             r2_buckets: Record<string, { name: string }>;
             env_vars: Record<string, { type: string; value: string }>;
@@ -518,6 +531,12 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
           const patch = body.deployment_configs?.[envKey];
           if (!patch || !cfState.pagesProject) continue;
           const target = cfState.pagesProject.deployment_configs[envKey];
+          if (patch.compatibility_date) {
+            target.compatibility_date = patch.compatibility_date;
+          }
+          if (Array.isArray(patch.compatibility_flags)) {
+            target.compatibility_flags = patch.compatibility_flags;
+          }
           if (patch.d1_databases) {
             target.d1_databases = { ...target.d1_databases, ...patch.d1_databases };
           }
@@ -646,5 +665,388 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
     expect(cfState.executedSql).toContain(
       "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
     );
+  });
+
+  it("infers project names from production & preview .pages.dev URLs and builds wrangler deploy args without --config", () => {
+    expect(inferProjectNameFromUrl("https://mcp-nexus.pages.dev")).toBe("mcp-nexus");
+    expect(inferProjectNameFromUrl("https://6b3e1f2a.mcp-nexus.pages.dev")).toBe("mcp-nexus");
+    expect(inferProjectNameFromUrl("https://gateway.customdomain.example")).toBeNull();
+    expect(inferProjectNameFromUrl("not-a-url")).toBeNull();
+
+    const prodArgs = buildPagesDeployArgs({ projectName: "mcp-nexus" });
+    expect(prodArgs).toEqual(["pages", "deploy", "dist", "--project-name", "mcp-nexus"]);
+    expect(prodArgs).not.toContain("--config");
+
+    const previewArgs = buildPagesDeployArgs({
+      projectName: "mcp-nexus",
+      outDir: "dist",
+      branch: "feature/test",
+    });
+    expect(previewArgs).toEqual([
+      "pages",
+      "deploy",
+      "dist",
+      "--project-name",
+      "mcp-nexus",
+      "--branch",
+      "feature/test",
+    ]);
+    expect(previewArgs).not.toContain("--config");
+  });
+
+  it("paginates D1 listings, merges nodejs_compat flags non-destructively, and blocks mismatched cross-env ENCRYPTION_KEY", async () => {
+    const tmpProject = await mkdtemp(path.join(os.tmpdir(), "mcp-nexus-pfr1-"));
+    tempDirs.push(tmpProject);
+    const schemaContent = await readFile(path.resolve(process.cwd(), "schema.sql"), "utf8");
+    const wranglerContent = await readFile(path.resolve(process.cwd(), "wrangler.toml"), "utf8");
+    await writeFile(path.join(tmpProject, "schema.sql"), schemaContent, "utf8");
+    await writeFile(path.join(tmpProject, "wrangler.toml"), wranglerContent, "utf8");
+
+    const existingProjectState = {
+      name: "mcp-nexus",
+      production_branch: "main",
+      deployment_configs: {
+        production: {
+          compatibility_date: "2024-11-01",
+          compatibility_flags: ["streams_enable_constructors"],
+          d1_databases: { DB: { id: "d1-page2-uuid" } },
+          r2_buckets: { STORAGE: { name: "mcp-nexus-storage" } },
+          env_vars: {
+            SECRET_SLUG: { type: "secret_text", value: "" },
+            ENCRYPTION_KEY: { type: "secret_text", value: "" },
+          },
+        },
+        preview: {
+          compatibility_flags: [],
+          d1_databases: { DB: { id: "d1-page2-uuid" } },
+          r2_buckets: { STORAGE: { name: "mcp-nexus-storage" } },
+          env_vars: {
+            SECRET_SLUG: { type: "secret_text", value: "" },
+            ENCRYPTION_KEY: { type: "secret_text", value: "" },
+          },
+        },
+      },
+    };
+
+    const paginatedFetch = vi.fn(async (rawUrl: string, init?: RequestInit) => {
+      const url = new URL(rawUrl);
+      const rel = url.pathname.replace(/^\/client\/v4\/accounts\/acc-test-002/, "");
+      const method = (init?.method ?? "GET").toUpperCase();
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+
+      if (method === "GET" && rel === "/d1/database") {
+        const page = Number(url.searchParams.get("page") ?? "1");
+        const result =
+          page === 1
+            ? Array.from({ length: 100 }, (_, i) => ({
+                uuid: `other-${i}`,
+                name: `mcp-nexus-db-extra-${i}`,
+              }))
+            : [{ uuid: "d1-page2-uuid", name: "mcp-nexus-db" }];
+        return new Response(
+          JSON.stringify({
+            success: true,
+            result,
+            result_info: { page, total_pages: 2 },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (method === "POST" && rel === "/d1/database/d1-page2-uuid/query") {
+        const sql = String(body.sql);
+        if (sql.startsWith("PRAGMA table_info(mcp_servers)")) {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              result: [
+                {
+                  results: [
+                    "id",
+                    "alias",
+                    "group_name",
+                    "description",
+                    "url",
+                    "transport_type",
+                    "auth_type",
+                    "encrypted_auth",
+                    "encrypted_oauth_config",
+                    "encrypted_oauth_tokens",
+                    "oauth_expires_at",
+                    "tools_cache",
+                    "status",
+                    "created_at",
+                    "updated_at",
+                  ].map((name) => ({ name })),
+                },
+              ],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(JSON.stringify({ success: true, result: [{ results: [] }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      if (method === "GET" && rel === "/r2/buckets/mcp-nexus-storage") {
+        return new Response(JSON.stringify({ success: true, result: { name: "mcp-nexus-storage" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      if (method === "GET" && rel === "/pages/projects/mcp-nexus") {
+        return new Response(JSON.stringify({ success: true, result: existingProjectState }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      if (method === "PATCH" && rel === "/pages/projects/mcp-nexus") {
+        for (const envKey of ["production", "preview"] as const) {
+          const patch = body.deployment_configs?.[envKey];
+          if (!patch) continue;
+          const target = existingProjectState.deployment_configs[envKey];
+          if (patch.compatibility_date) {
+            (target as { compatibility_date?: string }).compatibility_date = patch.compatibility_date;
+          }
+          if (patch.compatibility_flags) {
+            target.compatibility_flags = patch.compatibility_flags;
+          }
+          if (patch.env_vars) {
+            target.env_vars = { ...target.env_vars, ...patch.env_vars };
+          }
+        }
+        return new Response(JSON.stringify({ success: true, result: existingProjectState }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+
+      return new Response(JSON.stringify({ success: false }), { status: 404 });
+    });
+
+    const res = await runCloudflareAutoSetup({
+      cwd: tmpProject,
+      env: {
+        CLOUDFLARE_API_TOKEN: "cf-token-live-002",
+        CLOUDFLARE_ACCOUNT_ID: "acc-test-002",
+        CF_PAGES_URL: "https://a1b2c3d4.mcp-nexus.pages.dev",
+      },
+      fetchImpl: paginatedFetch,
+      logger: { log: () => undefined },
+      retryDelayMs: 0,
+    });
+
+    expect(res.d1).toEqual({ uuid: "d1-page2-uuid", name: "mcp-nexus-db", created: false });
+    expect(res.pages?.projectName).toBe("mcp-nexus");
+    // Existing custom flag preserved and nodejs_compat appended
+    expect(existingProjectState.deployment_configs.production.compatibility_date).toBe("2024-11-01");
+    expect(existingProjectState.deployment_configs.production.compatibility_flags).toEqual([
+      "streams_enable_constructors",
+      "nodejs_compat",
+    ]);
+    // Missing compatibility_date backfilled with default while keeping flags
+    expect(
+      (existingProjectState.deployment_configs.preview as { compatibility_date?: string }).compatibility_date,
+    ).toBe("2025-03-01");
+    expect(existingProjectState.deployment_configs.preview.compatibility_flags).toEqual(["nodejs_compat"]);
+
+    // Cross-env ENCRYPTION_KEY divergence guard: remove preview ENCRYPTION_KEY while sharing d1-page2-uuid
+    delete (existingProjectState.deployment_configs.preview.env_vars as Record<string, unknown>)
+      .ENCRYPTION_KEY;
+
+    await expect(
+      runCloudflareAutoSetup({
+        cwd: tmpProject,
+        env: {
+          CLOUDFLARE_API_TOKEN: "cf-token-live-002",
+          CLOUDFLARE_ACCOUNT_ID: "acc-test-002",
+        },
+        fetchImpl: paginatedFetch,
+        logger: { log: () => undefined },
+        retryDelayMs: 0,
+      }),
+    ).rejects.toThrow("ENCRYPTION_KEY");
+  });
+
+  it("returns 503 JSON/HTML and structured MCP isError responses when DB or STORAGE bindings are absent", async () => {
+    const unboundEnv: Env = {
+      DB: undefined as unknown as D1Database,
+      STORAGE: undefined as unknown as R2Bucket,
+      SECRET_SLUG: "unbound-pages-slug",
+      ENCRYPTION_KEY: "unbound-pages-enc-key",
+      ADMIN_USERNAME: "admin",
+      ADMIN_PASSWORD: "UnboundAdminPassword!1",
+    };
+
+    const loginRes = await callPages(
+      "https://gateway.pages.dev/api/admin/login",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          host: "gateway.pages.dev",
+          origin: "https://gateway.pages.dev",
+        },
+        body: JSON.stringify({ username: "admin", password: "UnboundAdminPassword!1" }),
+      },
+      unboundEnv,
+    );
+    expect(loginRes.status).toBe(200);
+    const cookie = (loginRes.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+
+    const overviewRes = await callPages(
+      "https://gateway.pages.dev/api/admin/overview",
+      { headers: { host: "gateway.pages.dev", cookie } },
+      unboundEnv,
+    );
+    expect(overviewRes.status).toBe(503);
+    expect(await overviewRes.json()).toMatchObject({ code: "UNBOUND_D1" });
+
+    const r2Res = await callPages(
+      "https://gateway.pages.dev/api/admin/r2?key=outputs%2Fsample.txt",
+      { headers: { host: "gateway.pages.dev", cookie } },
+      unboundEnv,
+    );
+    expect(r2Res.status).toBe(503);
+    expect(await r2Res.json()).toMatchObject({ code: "UNBOUND_R2" });
+
+    const cbRes = await callPages(
+      "https://gateway.pages.dev/api/oauth/callback?state=s1&code=c1",
+      { headers: { host: "gateway.pages.dev", cookie } },
+      unboundEnv,
+    );
+    expect(cbRes.status).toBe(503);
+    expect(await cbRes.text()).toContain("Database Binding Unavailable");
+
+    const server = createMasterMcpServer(unboundEnv);
+    const client = new Client({ name: "unbound-test", version: "1.0.0" });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await server.connect(st);
+    await client.connect(ct);
+    try {
+      for (const [toolName, toolArgs] of [
+        ["connect_mcp", { alias: "gh", url: "https://example.com/mcp" }],
+        ["edit_mcp", { alias: "gh", group: "Work" }],
+        ["list_mcps", {}],
+        ["call_tool", { alias: "gh", toolName: "ping", args: {} }],
+        ["disconnect_mcp", { alias: "gh" }],
+      ] as const) {
+        const res = await client.callTool({ name: toolName, arguments: toolArgs });
+        expect(res.isError).toBe(true);
+        const text = (res.content as Array<{ text?: string }>).map((c) => c.text ?? "").join("\n");
+        expect(text).toContain("D1 database binding (DB)");
+      }
+
+      const readRes = await client.callTool({
+        name: "read_r2_output",
+        arguments: { key: "outputs/sample.txt" },
+      });
+      expect(readRes.isError).toBe(true);
+      const readText = (readRes.content as Array<{ text?: string }>)
+        .map((c) => c.text ?? "")
+        .join("\n");
+      expect(readText).toContain("R2 storage binding (STORAGE)");
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it("persists adminConfig across Node snapshot restarts and loads legacy v1 snapshots without adminConfig", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "mcp-nexus-node-snap-"));
+    tempDirs.push(tmpDir);
+    const snapshotPath = path.join(tmpDir, "state.json");
+
+    const prevDataFile = process.env.MCP_NEXUS_DATA_FILE;
+    const prevEncKey = process.env.ENCRYPTION_KEY;
+    const prevAdminPw = process.env.ADMIN_PASSWORD;
+    const prevSlug = process.env.SECRET_SLUG;
+
+    try {
+      process.env.MCP_NEXUS_DATA_FILE = snapshotPath;
+      process.env.ENCRYPTION_KEY = "node-snapshot-test-enc-key";
+      process.env.SECRET_SLUG = "node-snapshot-test-slug";
+      delete process.env.ADMIN_PASSWORD;
+
+      const env1 = await buildNodeEnv();
+      const { default: app } = await import("../src/index");
+      const setupRes = await app.request(
+        "http://localhost/api/admin/setup",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            host: "localhost",
+            origin: "http://localhost",
+          },
+          body: JSON.stringify({
+            username: "local-owner",
+            password: "LocalSnapshotPassword!1",
+          }),
+        },
+        env1,
+      );
+      expect(setupRes.status).toBe(200);
+      await env1.flushPersistence?.();
+
+      const env2 = await buildNodeEnv();
+      const sessRes = await app.request("http://localhost/api/admin/session", {}, env2);
+      expect(await sessRes.json()).toEqual({
+        authenticated: false,
+        username: null,
+        setupRequired: false,
+        configured: true,
+      });
+
+      const loginRes = await app.request(
+        "http://localhost/api/admin/login",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            host: "localhost",
+            origin: "http://localhost",
+          },
+          body: JSON.stringify({
+            username: "local-owner",
+            password: "LocalSnapshotPassword!1",
+          }),
+        },
+        env2,
+      );
+      expect(loginRes.status).toBe(200);
+
+      // Legacy v1 snapshot without adminConfig field continues to load safely
+      const legacyFile = path.join(tmpDir, "legacy-v1.json");
+      await writeFile(
+        legacyFile,
+        JSON.stringify({
+          version: 1,
+          nextServerId: 2,
+          nextLogId: 3,
+          servers: [],
+          logs: [],
+          r2: [],
+        }),
+        "utf8",
+      );
+      const legacyPersistence = await initPersistence(legacyFile);
+      expect(legacyPersistence.initialState?.adminConfig).toBeNull();
+      const legacyD1 = createInMemoryD1(legacyPersistence.initialState);
+      expect(legacyD1.getAdminConfig()).toBeNull();
+    } finally {
+      if (prevDataFile === undefined) delete process.env.MCP_NEXUS_DATA_FILE;
+      else process.env.MCP_NEXUS_DATA_FILE = prevDataFile;
+      if (prevEncKey === undefined) delete process.env.ENCRYPTION_KEY;
+      else process.env.ENCRYPTION_KEY = prevEncKey;
+      if (prevAdminPw === undefined) delete process.env.ADMIN_PASSWORD;
+      else process.env.ADMIN_PASSWORD = prevAdminPw;
+      if (prevSlug === undefined) delete process.env.SECRET_SLUG;
+      else process.env.SECRET_SLUG = prevSlug;
+    }
   });
 });

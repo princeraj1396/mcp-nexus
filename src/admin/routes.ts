@@ -45,6 +45,10 @@ import { getAuthenticatedSession, requireAdminSession } from "./auth";
 const ALIAS_REGEX = /^[a-zA-Z0-9_-]+$/;
 const ALIAS_ERROR =
   "Alias may only contain letters, numbers, underscores, and hyphens.";
+const UNBOUND_DB_MESSAGE =
+  "D1 database binding (DB) is not available yet. If this is your first Cloudflare Pages deployment, trigger a Retry deployment so auto-provisioned bindings attach.";
+const UNBOUND_R2_MESSAGE =
+  "R2 storage binding (STORAGE) is not available yet. If this is your first Cloudflare Pages deployment, trigger a Retry deployment so auto-provisioned bindings attach.";
 
 const oauthConfigInputSchema = z.object({
   grantType: z.enum(["authorization_code", "client_credentials"]),
@@ -280,6 +284,20 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // Gate all control-plane endpoints behind HMAC session + Origin/Referer guard
   router.use("/api/admin/*", requireAdminSession);
+
+  // Guard all D1-backed Control API endpoints if DB binding has not attached yet
+  router.use("/api/admin/*", async (c, next) => {
+    if (c.req.path !== "/api/admin/r2" && !c.env?.DB) {
+      return c.json(
+        {
+          error: UNBOUND_DB_MESSAGE,
+          code: "UNBOUND_D1",
+        },
+        503,
+      );
+    }
+    await next();
+  });
 
   // 1) GET /api/admin/overview
   router.get("/api/admin/overview", async (c) => {
@@ -934,7 +952,7 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
     const htmlSecurityCsp =
       "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
     const sendHtml = (
-      status: 200 | 400 | 401 | 404 | 502,
+      status: 200 | 400 | 401 | 404 | 502 | 503,
       params: { ok: boolean; title: string; message: string; alias?: string },
     ): Response => {
       c.header("Content-Security-Policy", htmlSecurityCsp);
@@ -948,6 +966,14 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
         title: "Admin Sign-In Required",
         message:
           "Please sign in to the mcp-nexus Control Panel (/admin) in this browser before completing OAuth authorization.",
+      });
+    }
+
+    if (!c.env?.DB) {
+      return sendHtml(503, {
+        ok: false,
+        title: "Database Binding Unavailable",
+        message: UNBOUND_DB_MESSAGE,
       });
     }
 
@@ -1101,6 +1127,16 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // 10) GET /api/admin/r2
   router.get("/api/admin/r2", async (c) => {
+    if (!c.env?.STORAGE) {
+      return c.json(
+        {
+          error: UNBOUND_R2_MESSAGE,
+          code: "UNBOUND_R2",
+        },
+        503,
+      );
+    }
+
     const key = c.req.query("key")?.trim() ?? "";
     if (!key) {
       return c.json({ error: "R2 object key query parameter is required." }, 400);

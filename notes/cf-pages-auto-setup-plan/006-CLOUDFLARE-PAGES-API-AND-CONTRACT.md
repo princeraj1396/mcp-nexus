@@ -40,13 +40,14 @@ Start Build
    │
    ├─► Step 3: R2 Bucket (CF_R2_BUCKET_NAME)
    │      ├─ GET /accounts/{id}/r2/buckets/{name} ── 200 OK ──► Reuse existing bucket
-   │      └─ 404 Not Found ──► PUT /accounts/{id}/r2/buckets/{name}
+   │      └─ 404 Not Found ──► POST /accounts/{id}/r2/buckets (name)
    │
    ├─► Step 4: Inspect Pages Project (GET /accounts/{id}/pages/projects/{project})
+   │      ├─ Set `compatibility_date` (default `2025-03-01` if unset) & merge `nodejs_compat` into `compatibility_flags`
    │      ├─ Existing D1 binding `DB` / R2 binding `STORAGE` ──► Keep or update if missing/different
    │      └─ Existing env_vars (`SECRET_SLUG`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD`, ...)
    │             ├─ Already present on CF ──► DO NOT TOUCH / DO NOT OVERWRITE
-   │             └─ Missing on CF ──► Add once (user env or CSPRNG) as `type: "secret_text"`
+   │             └─ Missing on CF ──► Add once (user env or CSPRNG) as `type: "secret_text"` (refuses mismatched sibling `ENCRYPTION_KEY` when sharing D1)
    │      └─ PATCH /accounts/{id}/pages/projects/{project} (production & preview)
    │
    └─► Step 5: Emit Build Artifacts
@@ -68,5 +69,5 @@ Start Build
 
 | Deployment Method | First-Ever Build Behavior | Subsequent Rebuild Behavior |
 | --- | --- | --- |
-| **CLI / CI (`npm run deploy:pages` or GitHub Action running `cf:setup` before `wrangler pages deploy`)** | D1, R2, schema, bindings, and secrets are created and **live immediately on Deployment #1**. | Reuses exact existing D1, R2, and credentials; applies schema idempotently. |
-| **Cloudflare Pages Dashboard Git Build (`npm run build:pages`)** | Provisions D1, R2, schema, bindings, and missing secrets via API during the build step. Because Pages attaches project bindings when queueing a Git deployment, trigger **1 Retry deployment** after Build #1 so the runtime isolate receives the newly attached `DB`/`STORAGE`/secrets. | Zero manual action needed — **100% automatic**, reuses existing D1, R2, and credentials forever. |
+| **CLI / CI (`npm run deploy:pages` via `scripts/cf-deploy-pages.mjs`)** | Runs `build:pages` then `wrangler pages deploy dist --project-name <resolved>` (without `--config`). D1, R2, schema, `nodejs_compat`, bindings, and secrets are live immediately on Deployment #1. | Reuses exact existing D1, R2, and credentials; applies schema idempotently. |
+| **Cloudflare Pages Dashboard Git Build (`npm run build:pages`)** | Provisions D1, R2, schema, `nodejs_compat`, bindings, and missing secrets via API during the build step. Unbound-DB/R2 requests before Retry return clean `503` / MCP `isError` hints. Trigger **1 Retry deployment** after Build #1 so the runtime isolate receives attached bindings. | Zero manual action needed — **100% automatic**, reuses existing D1, R2, and credentials forever. |

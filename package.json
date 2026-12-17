@@ -8,7 +8,7 @@
     "build": "tsc --noEmit",
     "cf:setup": "node scripts/cf-auto-setup.mjs",
     "build:pages": "node scripts/cf-auto-setup.mjs && node scripts/cf-build-pages.mjs && tsc --noEmit",
-    "deploy:pages": "npm run build:pages && npx wrangler pages deploy dist --config wrangler.pages.toml",
+    "deploy:pages": "npm run build:pages && node scripts/cf-deploy-pages.mjs",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "wrangler": "^4.175.0"
   }
 }

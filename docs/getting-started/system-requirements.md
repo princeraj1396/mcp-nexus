@@ -10,11 +10,11 @@
 ## Cloudflare Account Requirements
 
 - A **Cloudflare account** (Free Tier is supported).
-- **Cloudflare Workers** enabled.
-- **Cloudflare D1** enabled (stores `mcp_servers` and `execution_logs`).
+- **Cloudflare Workers / Pages** enabled.
+- **Cloudflare D1** enabled (stores `mcp_servers`, `execution_logs`, `oauth_states`, and `admin_config`).
 - **Cloudflare R2** enabled (stores offloaded tool outputs exceeding `15,000` characters).
 
 ## Runtime Characteristics
 
-- **Headless API-only Worker:** Zero HTML, CSS, React, or browser UI assets.
+- **Self-Contained Edge Gateway & Web Control Panel:** Serves headless MCP endpoints (`/:secret/mcp`, `/:secret/sse`), Admin REST APIs (`/api/admin/*`), and a single-file CSP-locked `/admin` Control Panel UI (`src/admin/ui.ts`) with zero third-party frontend frameworks or external browser CDN assets.
 - **Web Standard APIs Only:** Uses `crypto.subtle`, `fetch`, `URL`, `TextEncoder`, and `WebStandardStreamableHTTPServerTransport` with `compatibility_flags = ["nodejs_compat"]`.

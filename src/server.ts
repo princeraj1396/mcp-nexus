@@ -15,7 +15,11 @@ import {
   upsertMcpServer,
   type UpdateMcpServerMetaPatch,
 } from "./storage/d1";
-import { offloadLargeOutputIfNeeded, readR2Output } from "./storage/r2";
+import {
+  LARGE_OUTPUT_THRESHOLD,
+  offloadLargeOutputIfNeeded,
+  readR2Output,
+} from "./storage/r2";
 import {
   APP_VERSION,
   type AuthType,
@@ -50,6 +54,24 @@ function requireEncryptionKey(env: Env): string {
     );
   }
   return env.ENCRYPTION_KEY;
+}
+
+function requireDbBinding(env: Env): D1Database {
+  if (!env?.DB) {
+    throw new Error(
+      "D1 database binding (DB) is not available yet. If this is your first Cloudflare Pages deployment, trigger a Retry deployment so auto-provisioned bindings attach.",
+    );
+  }
+  return env.DB;
+}
+
+function requireStorageBinding(env: Env): R2Bucket {
+  if (!env?.STORAGE) {
+    throw new Error(
+      "R2 storage binding (STORAGE) is not available yet. If this is your first Cloudflare Pages deployment, trigger a Retry deployment so auto-provisioned bindings attach.",
+    );
+  }
+  return env.STORAGE;
 }
 
 function formatServerSection(
@@ -176,6 +198,7 @@ export function createMasterMcpServer(env: Env): McpServer {
       ];
 
       try {
+        const db = requireDbBinding(env);
         const normalizedGroup =
           group !== undefined ? normalizeGroupName(group) : undefined;
         const normalizedDescription =
@@ -187,7 +210,7 @@ export function createMasterMcpServer(env: Env): McpServer {
           );
         }
 
-        const existing = await getMcpServerByAlias(env.DB, alias);
+        const existing = await getMcpServerByAlias(db, alias);
 
         let encryptionKey: string | null = null;
         let encryptedAuth: string | null = null;
@@ -457,13 +480,14 @@ export function createMasterMcpServer(env: Env): McpServer {
       ];
 
       try {
+        const db = requireDbBinding(env);
         if (clearAuth && hasNewAuth) {
           throw new Error(
             "Cannot provide both authHeader and clearAuth=true at the same time.",
           );
         }
 
-        const existing = await getMcpServerByAlias(env.DB, alias);
+        const existing = await getMcpServerByAlias(db, alias);
         if (!existing) {
           return {
             isError: true,
@@ -678,6 +702,7 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
     async ({ alias, group, includeSchemas }) => {
       try {
+        const db = requireDbBinding(env);
         const trimmedGroup = group?.trim();
         const normalizedGroup =
           trimmedGroup && trimmedGroup.length > 0
@@ -685,8 +710,8 @@ export function createMasterMcpServer(env: Env): McpServer {
             : undefined;
 
         const allServers = normalizedGroup
-          ? await listMcpServers(env.DB, { group: normalizedGroup })
-          : await listMcpServers(env.DB);
+          ? await listMcpServers(db, { group: normalizedGroup })
+          : await listMcpServers(db);
         const trimmedAlias = alias?.trim();
         const showSchemas = includeSchemas ?? true;
 
@@ -805,7 +830,8 @@ export function createMasterMcpServer(env: Env): McpServer {
       ];
 
       try {
-        const record = await getMcpServerByAlias(env.DB, alias);
+        const db = requireDbBinding(env);
+        const record = await getMcpServerByAlias(db, alias);
         if (!record) {
           return {
             isError: true,
@@ -819,7 +845,7 @@ export function createMasterMcpServer(env: Env): McpServer {
         }
 
         const resolvedAuth = await resolveServerAuthHeader({
-          db: env.DB,
+          db,
           record,
           encryptionKey: env.ENCRYPTION_KEY,
         });
@@ -837,18 +863,21 @@ export function createMasterMcpServer(env: Env): McpServer {
           ? redactSensitiveText(result.rawText, secretsToRedact)
           : result.rawText;
 
-        const offloadResult = await offloadLargeOutputIfNeeded(
-          env.STORAGE,
-          alias,
-          toolName,
-          safeRawText,
-        );
+        const offloadResult =
+          safeRawText.length > LARGE_OUTPUT_THRESHOLD
+            ? await offloadLargeOutputIfNeeded(
+                requireStorageBinding(env),
+                alias,
+                toolName,
+                safeRawText,
+              )
+            : { offloaded: false as const, text: safeRawText };
 
         const responseText = offloadResult.offloaded
           ? offloadResult.summaryText
           : offloadResult.text;
 
-        await logToolExecution(env.DB, {
+        await logToolExecution(db, {
           alias,
           tool_name: toolName,
           status: result.isError ? "error" : "success",
@@ -863,14 +892,20 @@ export function createMasterMcpServer(env: Env): McpServer {
         };
       } catch (error) {
         const safeMessage = getSafeErrorMessage(error, secretsToRedact);
-        await logToolExecution(env.DB, {
-          alias,
-          tool_name: toolName,
-          status: "error",
-          duration_ms: Date.now() - startTime,
-          r2_output_key: null,
-          error_message: safeMessage.slice(0, 500),
-        });
+        if (env?.DB) {
+          try {
+            await logToolExecution(env.DB, {
+              alias,
+              tool_name: toolName,
+              status: "error",
+              duration_ms: Date.now() - startTime,
+              r2_output_key: null,
+              error_message: safeMessage.slice(0, 500),
+            });
+          } catch {
+            // Preserve structured MCP error response even if audit logging fails
+          }
+        }
 
         return {
           isError: true,
@@ -900,7 +935,8 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
     async ({ alias }) => {
       try {
-        const deleted = await deleteMcpServer(env.DB, alias);
+        const db = requireDbBinding(env);
+        const deleted = await deleteMcpServer(db, alias);
         if (!deleted) {
           return {
             isError: true,
@@ -973,7 +1009,8 @@ export function createMasterMcpServer(env: Env): McpServer {
     },
     async ({ key, offset, limit }) => {
       try {
-        const chunk = await readR2Output(env.STORAGE, key, offset, limit);
+        const storage = requireStorageBinding(env);
+        const chunk = await readR2Output(storage, key, offset, limit);
         const header = [
           `R2 Key: ${chunk.key}`,
           `Range: ${chunk.offset}..${chunk.offset + chunk.returnedLength} of ${chunk.totalLength} chars (returned: ${chunk.returnedLength})`,

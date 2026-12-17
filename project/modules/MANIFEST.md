@@ -22,3 +22,6 @@ Index of all module and code-anatomy documents under `project/modules/`.
 | `cfp-phase-03-cf-auto-setup.md` | File | CFP-Phase-03 | Internal breakdown of `runCloudflareAutoSetup`, D1/R2 get-or-create, and secret-preserving sync in `scripts/cf-auto-setup.mjs` |
 | `cfp-phase-04-scripts-env-config.md` | File | CFP-Phase-04 | Internal breakdown of `cf:setup`, `build:pages`, `deploy:pages` scripts and Cloudflare env templates |
 | `cfp-phase-05-tests-docs.md` | File | CFP-Phase-05 | Internal breakdown of `tests/cf-pages.test.ts` cold-start D1 auth and idempotent Cloudflare Pages auto-setup tests |
+| `pfr-phase-01-pages-deploy-autosetup.md` | File | PFR-Phase-01 | Internal breakdown of `scripts/cf-deploy-pages.mjs` and `scripts/cf-auto-setup.mjs` Pages API/URL/key-guard fixes |
+| `pfr-phase-02-runtime-guards-snapshot.md` | File | PFR-Phase-02 | Internal breakdown of unbound `DB`/`STORAGE` guards in `src/admin/routes.ts` & `src/server.ts`, plus `adminConfig` snapshot persistence in `server.ts` |
+| `pfr-phase-03-tests-docs.md` | File | PFR-Phase-03 | Internal breakdown of `tests/cf-pages.test.ts` (`9` tests covering `PFR-Phase-01..02`) and synced `docs/` + API contracts |

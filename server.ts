@@ -24,21 +24,23 @@ interface StoredR2Entry {
   customMetadata?: Record<string, string>;
 }
 
-interface LocalSnapshotState {
+export interface LocalSnapshotState {
   version: 1;
   nextServerId: number;
   nextLogId: number;
   servers: McpServerRecord[];
   logs: ExecutionLogRecord[];
   r2: Array<[string, StoredR2Entry]>;
+  adminConfig?: AdminConfigRecord | null;
 }
 
-interface PersistenceCoordinator {
+export interface PersistenceCoordinator {
   initialState: LocalSnapshotState | null;
   scheduleSave: (snapshot: () => LocalSnapshotState) => void;
+  flush: () => Promise<void>;
 }
 
-async function initPersistence(
+export async function initPersistence(
   dataFilePath: string | undefined,
 ): Promise<PersistenceCoordinator> {
   const trimmed = dataFilePath?.trim();
@@ -46,6 +48,7 @@ async function initPersistence(
     return {
       initialState: null,
       scheduleSave: () => {},
+      flush: async () => {},
     };
   }
 
@@ -62,6 +65,13 @@ async function initPersistence(
       Array.isArray(parsed.logs) &&
       Array.isArray(parsed.r2)
     ) {
+      const loadedAdminConfig =
+        parsed.adminConfig &&
+        typeof parsed.adminConfig === "object" &&
+        typeof parsed.adminConfig.username === "string" &&
+        typeof parsed.adminConfig.password_hash === "string"
+          ? parsed.adminConfig
+          : null;
       initialState = {
         version: 1,
         nextServerId:
@@ -70,6 +80,7 @@ async function initPersistence(
         servers: parsed.servers,
         logs: parsed.logs,
         r2: parsed.r2,
+        adminConfig: loadedAdminConfig,
       };
       console.log(
         `[mcp-nexus] Loaded ${initialState.servers.length} server(s) from ${resolvedPath}`,
@@ -103,10 +114,10 @@ async function initPersistence(
       });
   };
 
-  return { initialState, scheduleSave };
+  return { initialState, scheduleSave, flush: () => writeChain };
 }
 
-function createInMemoryD1(
+export function createInMemoryD1(
   initialState?: LocalSnapshotState | null,
   onMutate?: () => void,
 ): {
@@ -115,6 +126,7 @@ function createInMemoryD1(
   logs: ExecutionLogRecord[];
   getNextServerId: () => number;
   getNextLogId: () => number;
+  getAdminConfig: () => AdminConfigRecord | null;
 } {
   const servers = new Map<string, McpServerRecord>();
   if (initialState) {
@@ -126,7 +138,9 @@ function createInMemoryD1(
     ? initialState.logs.map((l) => ({ ...l }))
     : [];
   const oauthStates = new Map<string, OAuthStateRecord>();
-  let adminConfig: AdminConfigRecord | null = null;
+  let adminConfig: AdminConfigRecord | null = initialState?.adminConfig
+    ? { ...initialState.adminConfig }
+    : null;
   let nextServerId = initialState?.nextServerId ?? 1;
   let nextLogId = initialState?.nextLogId ?? 1;
 
@@ -389,6 +403,7 @@ function createInMemoryD1(
               created_at: now,
               updated_at: now,
             };
+            onMutate?.();
             return { success: true, meta: { changes: 1 } };
           }
 
@@ -517,10 +532,11 @@ function createInMemoryD1(
     logs,
     getNextServerId: () => nextServerId,
     getNextLogId: () => nextLogId,
+    getAdminConfig: () => (adminConfig ? { ...adminConfig } : null),
   };
 }
 
-function createInMemoryR2(
+export function createInMemoryR2(
   initialState?: LocalSnapshotState | null,
   onMutate?: () => void,
 ): {
@@ -571,7 +587,7 @@ function createInMemoryR2(
   return { storage, store };
 }
 
-async function buildNodeEnv(): Promise<Env> {
+export async function buildNodeEnv(): Promise<Env & { flushPersistence?: () => Promise<void> }> {
   const configuredSlug = process.env.SECRET_SLUG?.trim();
   const configuredKey = process.env.ENCRYPTION_KEY?.trim();
   const configuredAdminUser = process.env.ADMIN_USERNAME?.trim();
@@ -620,6 +636,7 @@ async function buildNodeEnv(): Promise<Env> {
       servers: Array.from(d1Ref.servers.values()),
       logs: d1Ref.logs,
       r2: Array.from(r2Ref.store.entries()),
+      adminConfig: d1Ref.getAdminConfig(),
     }));
   };
 
@@ -634,6 +651,7 @@ async function buildNodeEnv(): Promise<Env> {
     ADMIN_USERNAME: configuredAdminUser || "admin",
     ADMIN_PASSWORD: configuredAdminPassword || undefined,
     ALLOW_ADMIN_SETUP: configuredAdminPassword ? undefined : "true",
+    flushPersistence: persistence.flush,
   };
 }
 
@@ -656,4 +674,6 @@ async function start(): Promise<void> {
   );
 }
 
-void start();
+if (!process.env.VITEST) {
+  void start();
+}

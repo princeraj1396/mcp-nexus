@@ -6,6 +6,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 const CLOUDFLARE_API_BASE = "https://api.cloudflare.com/client/v4";
+export const DEFAULT_COMPATIBILITY_DATE = "2025-03-01";
+export const REQUIRED_COMPATIBILITY_FLAG = "nodejs_compat";
 
 const REQUIRED_MCP_SERVER_COLUMNS = [
   {
@@ -47,12 +49,24 @@ function generateEncryptionKey() {
   return randomBytes(32).toString("base64url");
 }
 
-function inferProjectNameFromUrl(rawUrl) {
+export function inferProjectNameFromUrl(rawUrl) {
   if (!rawUrl) return null;
   try {
-    const hostname = new URL(rawUrl).hostname;
-    const label = hostname.split(".")[0];
-    return label && label.length > 0 ? label : null;
+    const hostname = new URL(rawUrl).hostname.toLowerCase();
+    if (!hostname) return null;
+    const labels = hostname.split(".").filter(Boolean);
+    if (hostname.endsWith(".pages.dev")) {
+      // Production: <project>.pages.dev (3 labels) -> labels[0]
+      // Preview:    <hash>.<project>.pages.dev (4+ labels) -> labels[labels.length - 3]
+      if (labels.length === 3) {
+        return labels[0];
+      }
+      if (labels.length >= 4) {
+        return labels[labels.length - 3];
+      }
+      return null;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -66,6 +80,15 @@ async function readWranglerWorkerName(cwd) {
   } catch {
     return null;
   }
+}
+
+export async function resolvePagesProjectName({ env = process.env, cwd = process.cwd() } = {}) {
+  return (
+    env.CF_PAGES_PROJECT?.trim() ||
+    inferProjectNameFromUrl(env.CF_PAGES_URL?.trim()) ||
+    (await readWranglerWorkerName(cwd)) ||
+    "mcp-nexus"
+  );
 }
 
 /**
@@ -168,17 +191,30 @@ function createCfClient({ apiToken, accountId, fetchImpl, retryDelayMs = 500 }) 
 }
 
 async function ensureD1Database(client, d1Name) {
-  const listRes = await client.request(
-    "GET",
-    `/d1/database?name=${encodeURIComponent(d1Name)}&per_page=100`,
-  );
-  const existingList = Array.isArray(listRes.data?.result)
-    ? listRes.data.result
-    : [];
-  const exact = existingList.find((db) => db && db.name === d1Name && db.uuid);
+  let page = 1;
+  while (true) {
+    const listRes = await client.request(
+      "GET",
+      `/d1/database?name=${encodeURIComponent(d1Name)}&per_page=100&page=${page}`,
+    );
+    const existingList = Array.isArray(listRes.data?.result)
+      ? listRes.data.result
+      : [];
+    const exact = existingList.find((db) => db && db.name === d1Name && db.uuid);
 
-  if (exact) {
-    return { uuid: exact.uuid, name: exact.name, created: false };
+    if (exact) {
+      return { uuid: exact.uuid, name: exact.name, created: false };
+    }
+
+    const totalPages = Number(listRes.data?.result_info?.total_pages ?? 1);
+    if (
+      !Number.isFinite(totalPages) ||
+      page >= totalPages ||
+      existingList.length === 0
+    ) {
+      break;
+    }
+    page++;
   }
 
   const createRes = await client.request("POST", "/d1/database", {
@@ -305,9 +341,29 @@ async function syncPagesProject(client, {
   const project = projectRes.data?.result ?? {};
   const configs = project.deployment_configs ?? {};
 
+  const suppliedEncKey = env.ENCRYPTION_KEY?.trim() || "";
+  const prodVars = configs.production?.env_vars ?? {};
+  const previewVars = configs.preview?.env_vars ?? {};
+  const prodHasEnc = Object.prototype.hasOwnProperty.call(prodVars, "ENCRYPTION_KEY");
+  const previewHasEnc = Object.prototype.hasOwnProperty.call(previewVars, "ENCRYPTION_KEY");
+  const prodD1Id = configs.production?.d1_databases?.DB?.id ?? dbUuid;
+  const previewD1Id = configs.preview?.d1_databases?.DB?.id ?? dbUuid;
+
+  if (
+    prodHasEnc !== previewHasEnc &&
+    !suppliedEncKey &&
+    prodD1Id === dbUuid &&
+    previewD1Id === dbUuid
+  ) {
+    const presentEnv = prodHasEnc ? "production" : "preview";
+    const missingEnv = prodHasEnc ? "preview" : "production";
+    throw new Error(
+      `Cross-environment ENCRYPTION_KEY mismatch risk: 'ENCRYPTION_KEY' already exists in '${presentEnv}' (redacted by Cloudflare API) but is missing in '${missingEnv}' while sharing D1 database '${dbUuid}'. Set the existing ENCRYPTION_KEY in build env or configure it in Cloudflare Pages '${missingEnv}' Settings -> Environment variables.`,
+    );
+  }
+
   const sharedSecretSlug = env.SECRET_SLUG?.trim() || generateSecretSlug();
-  const sharedEncryptionKey =
-    env.ENCRYPTION_KEY?.trim() || generateEncryptionKey();
+  const sharedEncryptionKey = suppliedEncKey || generateEncryptionKey();
   const suppliedAdminUser = env.ADMIN_USERNAME?.trim() || "admin";
   const suppliedAdminPassword = env.ADMIN_PASSWORD?.trim() || "";
 
@@ -320,9 +376,31 @@ async function syncPagesProject(client, {
     const existingD1 = current.d1_databases ?? {};
     const existingR2 = current.r2_buckets ?? {};
     const existingVars = current.env_vars ?? {};
+    const existingCompatDate =
+      typeof current.compatibility_date === "string"
+        ? current.compatibility_date.trim()
+        : "";
+    const existingCompatFlags = Array.isArray(current.compatibility_flags)
+      ? current.compatibility_flags
+          .map((flag) => String(flag).trim())
+          .filter(Boolean)
+      : [];
 
     const envPatch = {};
     let envChanged = false;
+
+    if (!existingCompatDate) {
+      envPatch.compatibility_date = DEFAULT_COMPATIBILITY_DATE;
+      envChanged = true;
+    }
+
+    if (!existingCompatFlags.includes(REQUIRED_COMPATIBILITY_FLAG)) {
+      envPatch.compatibility_flags = [
+        ...existingCompatFlags,
+        REQUIRED_COMPATIBILITY_FLAG,
+      ];
+      envChanged = true;
+    }
 
     if (existingD1.DB?.id !== dbUuid) {
       envPatch.d1_databases = {
@@ -481,11 +559,7 @@ export async function runCloudflareAutoSetup(options = {}) {
 
   const d1Name = env.CF_D1_DATABASE_NAME?.trim() || "mcp-nexus-db";
   const r2Name = env.CF_R2_BUCKET_NAME?.trim() || "mcp-nexus-storage";
-  const projectName =
-    env.CF_PAGES_PROJECT?.trim() ||
-    inferProjectNameFromUrl(env.CF_PAGES_URL?.trim()) ||
-    (await readWranglerWorkerName(cwd)) ||
-    "mcp-nexus";
+  const projectName = await resolvePagesProjectName({ env, cwd });
   const productionBranch = env.CF_PAGES_BRANCH?.trim() || "main";
 
   const client = createCfClient({
