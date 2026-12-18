@@ -49,3 +49,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `aiid-phase-04-control-panel-ui.md` | File | AIID-Phase-04 | Ultra-compact Control Panel UI (`src/admin/ui.ts`) for `short_id` badges, AI instructions, `+ Add Group` modal, context banner, and Master AI Instructions page |
 | `aiid-phase-05-tests-docs-freeze.md` | File | AIID-Phase-05 | End-to-end Vitest suite (`tests/ai-identity.test.ts`, 10/10 suites, 82/82 tests), `project/` + `docs/` sync, and `BASELINE-11` freeze |
 | `aiid-patch-01-group-select.md` | File | AIID-Patch-01 | Converted Add/Edit MCP Server modal Group field (`#srv-group`) from `<input>` + `<datalist>` to a native `<select>` dropdown populated with added groups |
+| `cf-autosetup-patch-01-index-order.md` | File | CF-Patch-01 | Fixed Cloudflare Pages rebuild D1 error (`7500: no such column: short_id`) by running `ALTER TABLE` migrations strictly before `CREATE [UNIQUE] INDEX` in `scripts/cf-auto-setup.mjs` |

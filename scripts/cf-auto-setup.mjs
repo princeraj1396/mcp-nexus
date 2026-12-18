@@ -248,8 +248,12 @@ async function applyD1Schema(client, dbUuid, cwd) {
   const schemaPath = path.resolve(cwd, "schema.sql");
   const schemaSql = await readFile(schemaPath, "utf8");
   const statements = splitSqlStatements(schemaSql);
+  const isIndexStatement = (sql) => /^\s*CREATE\s+(?:UNIQUE\s+)?INDEX\b/i.test(sql);
+  const tableStatements = statements.filter((sql) => !isIndexStatement(sql));
+  const indexStatements = statements.filter((sql) => isIndexStatement(sql));
 
-  for (const sql of statements) {
+  // 1) Create tables first (safe no-op on existing legacy databases)
+  for (const sql of tableStatements) {
     await client.request(
       "POST",
       `/d1/database/${encodeURIComponent(dbUuid)}/query`,
@@ -257,6 +261,7 @@ async function applyD1Schema(client, dbUuid, cwd) {
     );
   }
 
+  // 2) Upgrade missing columns on existing tables BEFORE creating any indexes
   const pragmaRes = await client.request(
     "POST",
     `/d1/database/${encodeURIComponent(dbUuid)}/query`,
@@ -284,20 +289,6 @@ async function applyD1Schema(client, dbUuid, cwd) {
         upgradedColumns++;
       }
     }
-    await client.request(
-      "POST",
-      `/d1/database/${encodeURIComponent(dbUuid)}/query`,
-      {
-        sql: "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
-      },
-    );
-    await client.request(
-      "POST",
-      `/d1/database/${encodeURIComponent(dbUuid)}/query`,
-      {
-        sql: "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id ON mcp_servers (short_id);",
-      },
-    );
   }
 
   const logsPragmaRes = await client.request(
@@ -326,12 +317,39 @@ async function applyD1Schema(client, dbUuid, cwd) {
         upgradedColumns++;
       }
     }
+  }
+
+  // 3) Create indexes strictly after all missing columns are guaranteed to exist
+  const executedIndexes = new Set();
+  const runIndexOnce = async (rawSql) => {
+    const normalizedSql = rawSql.replace(/\s+/g, " ").trim();
+    if (!normalizedSql || executedIndexes.has(normalizedSql)) {
+      return;
+    }
+    executedIndexes.add(normalizedSql);
     await client.request(
       "POST",
       `/d1/database/${encodeURIComponent(dbUuid)}/query`,
-      {
-        sql: "CREATE INDEX IF NOT EXISTS idx_execution_logs_agent_name ON execution_logs (agent_name);",
-      },
+      { sql: normalizedSql },
+    );
+  };
+
+  for (const sql of indexStatements) {
+    await runIndexOnce(sql);
+  }
+
+  if (existingCols.size > 0) {
+    await runIndexOnce(
+      "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
+    );
+    await runIndexOnce(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id ON mcp_servers (short_id);",
+    );
+  }
+
+  if (existingLogCols.size > 0) {
+    await runIndexOnce(
+      "CREATE INDEX IF NOT EXISTS idx_execution_logs_agent_name ON execution_logs (agent_name);",
     );
   }
 

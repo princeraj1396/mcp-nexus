@@ -481,6 +481,32 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
             { status: 200, headers: { "content-type": "application/json" } },
           );
         }
+        const alterMatch = sql.match(/^ALTER TABLE mcp_servers ADD COLUMN (\w+)\b/i);
+        if (alterMatch && alterMatch[1] && !existingSchemaCols.includes(alterMatch[1])) {
+          existingSchemaCols.push(alterMatch[1]);
+        }
+        const indexMatch = sql.match(
+          /^CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+\w+\s+ON\s+mcp_servers\s*\((\w+)\)/i,
+        );
+        if (
+          indexMatch &&
+          indexMatch[1] &&
+          existingSchemaCols.length > 0 &&
+          !existingSchemaCols.includes(indexMatch[1])
+        ) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              errors: [
+                {
+                  code: 7500,
+                  message: `no such column: ${indexMatch[1]} at offset 77: SQLITE_ERROR`,
+                },
+              ],
+            }),
+            { status: 400, headers: { "content-type": "application/json" } },
+          );
+        }
         return new Response(JSON.stringify({ success: true, result: [{ results: [] }] }), {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -673,6 +699,14 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
     expect(cfState.executedSql).toContain(
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id ON mcp_servers (short_id);",
     );
+    const alterShortIdIdx = cfState.executedSql.findIndex((q) =>
+      q.startsWith("ALTER TABLE mcp_servers ADD COLUMN short_id"),
+    );
+    const createShortIdIdx = cfState.executedSql.findIndex((q) =>
+      q.includes("idx_mcp_servers_short_id"),
+    );
+    expect(alterShortIdIdx).toBeGreaterThan(-1);
+    expect(createShortIdIdx).toBeGreaterThan(alterShortIdIdx);
   });
 
   it("infers project names from production & preview .pages.dev URLs and builds wrangler deploy args without --config", () => {
