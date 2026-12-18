@@ -3,8 +3,10 @@
 CREATE TABLE IF NOT EXISTS mcp_servers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   alias TEXT UNIQUE NOT NULL,
+  short_id TEXT UNIQUE,
   group_name TEXT NOT NULL DEFAULT 'General',
   description TEXT NOT NULL DEFAULT '',
+  ai_instruction TEXT NOT NULL DEFAULT '',
   url TEXT NOT NULL,
   transport_type TEXT NOT NULL DEFAULT 'auto',
   auth_type TEXT NOT NULL DEFAULT 'none',
@@ -15,6 +17,20 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
   tools_cache TEXT NOT NULL DEFAULT '[]',
   status TEXT NOT NULL DEFAULT 'active',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS mcp_groups (
+  name TEXT PRIMARY KEY,
+  description TEXT NOT NULL DEFAULT '',
+  ai_instruction TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS gateway_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -41,6 +57,9 @@ CREATE TABLE IF NOT EXISTS oauth_states (
 
 CREATE INDEX IF NOT EXISTS idx_mcp_servers_alias
   ON mcp_servers (alias);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id
+  ON mcp_servers (short_id);
 
 CREATE INDEX IF NOT EXISTS idx_mcp_servers_group
   ON mcp_servers (group_name);

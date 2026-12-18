@@ -12,6 +12,7 @@ import {
 import { createAdminApiRoutes } from "./admin/routes";
 import { ADMIN_PANEL_CSP, renderAdminPanelHtml } from "./admin/ui";
 import { createMasterMcpServer } from "./server";
+import { getGatewaySetting, MASTER_AI_INSTRUCTION_KEY } from "./storage/d1";
 import type { Env, McpAgentContext } from "./types";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
@@ -183,7 +184,28 @@ function extractMcpAgentContext(
 }
 
 async function handleMcpRequest(c: Context<{ Bindings: Env }>): Promise<Response> {
-  const agentContext = extractMcpAgentContext(c);
+  const baseContext = extractMcpAgentContext(c);
+  let masterInstruction: string | undefined;
+
+  if (c.env?.DB && typeof c.env.DB.prepare === "function") {
+    try {
+      const setting = await getGatewaySetting(
+        c.env.DB,
+        MASTER_AI_INSTRUCTION_KEY,
+      );
+      const trimmed = setting?.value?.trim();
+      if (trimmed && trimmed.length > 0) {
+        masterInstruction = trimmed;
+      }
+    } catch {
+      // Non-fatal: proceed cleanly with default gateway instructions
+    }
+  }
+
+  const agentContext: McpAgentContext = masterInstruction
+    ? { ...baseContext, masterInstruction }
+    : baseContext;
+
   const server = createMasterMcpServer(c.env, agentContext);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,

@@ -34,6 +34,14 @@ const REQUIRED_MCP_SERVER_COLUMNS = [
     name: "oauth_expires_at",
     sql: "ALTER TABLE mcp_servers ADD COLUMN oauth_expires_at TEXT;",
   },
+  {
+    name: "short_id",
+    sql: "ALTER TABLE mcp_servers ADD COLUMN short_id TEXT;",
+  },
+  {
+    name: "ai_instruction",
+    sql: "ALTER TABLE mcp_servers ADD COLUMN ai_instruction TEXT NOT NULL DEFAULT '';",
+  },
 ];
 
 const REQUIRED_EXECUTION_LOG_COLUMNS = [
@@ -281,6 +289,13 @@ async function applyD1Schema(client, dbUuid, cwd) {
       `/d1/database/${encodeURIComponent(dbUuid)}/query`,
       {
         sql: "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
+      },
+    );
+    await client.request(
+      "POST",
+      `/d1/database/${encodeURIComponent(dbUuid)}/query`,
+      {
+        sql: "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id ON mcp_servers (short_id);",
       },
     );
   }

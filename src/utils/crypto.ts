@@ -323,3 +323,15 @@ export async function verifyPasswordPbkdf2(
     return false;
   }
 }
+
+const SHORT_ID_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function generateShortId(length: number = 5): string {
+  const safeLength = Math.max(4, Math.min(16, Math.floor(length)));
+  const randomBytes = crypto.getRandomValues(new Uint8Array(safeLength));
+  let id = "";
+  for (let i = 0; i < safeLength; i++) {
+    id += SHORT_ID_ALPHABET[randomBytes[i] & 31];
+  }
+  return id;
+}

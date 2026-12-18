@@ -390,8 +390,11 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
     await writeFile(path.join(tmpProject, "wrangler.toml"), wranglerContent, "utf8");
 
     const parsedStatements = splitSqlStatements(schemaContent);
-    expect(parsedStatements).toHaveLength(8);
+    expect(parsedStatements).toHaveLength(11);
     expect(parsedStatements.some((s) => s.includes("CREATE TABLE IF NOT EXISTS admin_config"))).toBe(true);
+    expect(parsedStatements.some((s) => s.includes("CREATE TABLE IF NOT EXISTS mcp_groups"))).toBe(true);
+    expect(parsedStatements.some((s) => s.includes("CREATE TABLE IF NOT EXISTS gateway_settings"))).toBe(true);
+    expect(parsedStatements.some((s) => s.includes("idx_mcp_servers_short_id"))).toBe(true);
 
     // Simulated remote Cloudflare account state
     const cfState = {
@@ -424,8 +427,10 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
     const existingSchemaCols = [
       "id",
       "alias",
+      "short_id",
       "group_name",
       "description",
+      "ai_instruction",
       "url",
       "transport_type",
       "auth_type",
@@ -658,12 +663,15 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
       retryDelayMs: 0,
     });
 
-    expect(run3Upgrade.schemaResult?.upgradedColumns).toBe(6);
+    expect(run3Upgrade.schemaResult?.upgradedColumns).toBe(8);
     expect(
       cfState.executedSql.filter((q) => q.startsWith("ALTER TABLE mcp_servers ADD COLUMN")),
-    ).toHaveLength(6);
+    ).toHaveLength(8);
     expect(cfState.executedSql).toContain(
       "CREATE INDEX IF NOT EXISTS idx_mcp_servers_group ON mcp_servers (group_name);",
+    );
+    expect(cfState.executedSql).toContain(
+      "CREATE UNIQUE INDEX IF NOT EXISTS idx_mcp_servers_short_id ON mcp_servers (short_id);",
     );
   });
 
@@ -1236,8 +1244,10 @@ describe("Cloudflare Pages Adapter, Durable D1 Admin Auth & Auto-Setup", () => {
                   results: [
                     "id",
                     "alias",
+                    "short_id",
                     "group_name",
                     "description",
+                    "ai_instruction",
                     "url",
                     "transport_type",
                     "auth_type",

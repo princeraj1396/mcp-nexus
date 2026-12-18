@@ -9,6 +9,8 @@ import type {
   AuthType,
   Env,
   ExecutionLogRecord,
+  GatewaySettingRecord,
+  McpGroupRecord,
   McpServerRecord,
   OAuthStateRecord,
 } from "./src/types";
@@ -32,6 +34,8 @@ export interface LocalSnapshotState {
   logs: ExecutionLogRecord[];
   r2: Array<[string, StoredR2Entry]>;
   adminConfig?: AdminConfigRecord | null;
+  groups?: McpGroupRecord[];
+  settings?: GatewaySettingRecord[];
 }
 
 export interface PersistenceCoordinator {
@@ -72,6 +76,18 @@ export async function initPersistence(
         typeof parsed.adminConfig.password_hash === "string"
           ? parsed.adminConfig
           : null;
+      const loadedGroups = Array.isArray(parsed.groups)
+        ? parsed.groups.filter(
+            (g): g is McpGroupRecord =>
+              Boolean(g) && typeof g === "object" && typeof g.name === "string",
+          )
+        : [];
+      const loadedSettings = Array.isArray(parsed.settings)
+        ? parsed.settings.filter(
+            (s): s is GatewaySettingRecord =>
+              Boolean(s) && typeof s === "object" && typeof s.key === "string",
+          )
+        : [];
       initialState = {
         version: 1,
         nextServerId:
@@ -81,6 +97,8 @@ export async function initPersistence(
         logs: parsed.logs,
         r2: parsed.r2,
         adminConfig: loadedAdminConfig,
+        groups: loadedGroups,
+        settings: loadedSettings,
       };
       console.log(
         `[mcp-nexus] Loaded ${initialState.servers.length} server(s) from ${resolvedPath}`,
@@ -124,6 +142,8 @@ export function createInMemoryD1(
   db: D1Database;
   servers: Map<string, McpServerRecord>;
   logs: ExecutionLogRecord[];
+  groups: Map<string, McpGroupRecord>;
+  settings: Map<string, GatewaySettingRecord>;
   getNextServerId: () => number;
   getNextLogId: () => number;
   getAdminConfig: () => AdminConfigRecord | null;
@@ -137,6 +157,18 @@ export function createInMemoryD1(
   const logs: ExecutionLogRecord[] = initialState
     ? initialState.logs.map((l) => ({ ...l }))
     : [];
+  const groups = new Map<string, McpGroupRecord>();
+  if (initialState?.groups) {
+    for (const grp of initialState.groups) {
+      groups.set(grp.name, { ...grp });
+    }
+  }
+  const settings = new Map<string, GatewaySettingRecord>();
+  if (initialState?.settings) {
+    for (const item of initialState.settings) {
+      settings.set(item.key, { ...item });
+    }
+  }
   const oauthStates = new Map<string, OAuthStateRecord>();
   let adminConfig: AdminConfigRecord | null = initialState?.adminConfig
     ? { ...initialState.adminConfig }
@@ -171,8 +203,10 @@ export function createInMemoryD1(
               servers.set(alias, {
                 id: existing?.id ?? nextServerId++,
                 alias,
+                short_id: existing?.short_id ?? null,
                 group_name: existing?.group_name ?? "General",
                 description: existing?.description ?? "",
+                ai_instruction: existing?.ai_instruction ?? "",
                 url,
                 transport_type: transportType,
                 auth_type:
@@ -199,6 +233,8 @@ export function createInMemoryD1(
                 encryptedOAuthTokens,
                 oauthExpiresAt,
                 toolsCache,
+                maybeShortId,
+                maybeAiInstruction,
               ] = bound as [
                 string,
                 string,
@@ -211,13 +247,25 @@ export function createInMemoryD1(
                 string | null,
                 string | null,
                 string,
+                string | null | undefined,
+                string | undefined,
               ];
               const existing = servers.get(alias);
+              const resolvedShortId =
+                existing?.short_id && existing.short_id.trim().length > 0
+                  ? existing.short_id
+                  : maybeShortId ?? null;
+              const resolvedAiInstruction =
+                bound.length >= 13
+                  ? String(maybeAiInstruction ?? "")
+                  : (existing?.ai_instruction ?? "");
               servers.set(alias, {
                 id: existing?.id ?? nextServerId++,
                 alias,
+                short_id: resolvedShortId,
                 group_name: groupName,
                 description,
+                ai_instruction: resolvedAiInstruction,
                 url,
                 transport_type: transportType,
                 auth_type: authType,
@@ -254,6 +302,34 @@ export function createInMemoryD1(
               return { success: true, meta: { changes: 1 } };
             }
 
+            if (sql.includes("WHERE group_name = ?")) {
+              const [nextGroup, oldGroup] = bound as [string, string];
+              let changes = 0;
+              const now = formatSqlTimestamp();
+              for (const srv of servers.values()) {
+                if (srv.status === "active" && (srv.group_name ?? "General") === oldGroup) {
+                  srv.group_name = nextGroup;
+                  srv.updated_at = now;
+                  changes++;
+                }
+              }
+              if (changes > 0) {
+                onMutate?.();
+              }
+              return { success: true, meta: { changes } };
+            }
+
+            if (sql.includes("SET short_id = ? WHERE alias = ?")) {
+              const [shortId, alias] = bound as [string, string];
+              const existing = servers.get(alias);
+              if (!existing || (existing.short_id && existing.short_id.trim().length > 0)) {
+                return { success: true, meta: { changes: 0 } };
+              }
+              existing.short_id = shortId;
+              onMutate?.();
+              return { success: true, meta: { changes: 1 } };
+            }
+
             const targetAlias = bound[bound.length - 1] as string;
             const existing = servers.get(targetAlias);
             if (!existing || existing.status !== "active") {
@@ -279,11 +355,17 @@ export function createInMemoryD1(
                 case "alias":
                   updated.alias = String(val);
                   break;
+                case "short_id":
+                  updated.short_id = val ? String(val) : null;
+                  break;
                 case "group_name":
                   updated.group_name = String(val);
                   break;
                 case "description":
                   updated.description = String(val);
+                  break;
+                case "ai_instruction":
+                  updated.ai_instruction = String(val);
                   break;
                 case "url":
                   updated.url = String(val);
@@ -393,6 +475,64 @@ export function createInMemoryD1(
             return { success: true, meta: { changes } };
           }
 
+          if (sql.includes("INSERT INTO mcp_groups")) {
+            const [name, description, aiInstruction] = bound as [string, string, string];
+            const now = formatSqlTimestamp();
+            const existing = groups.get(name);
+            groups.set(name, {
+              name,
+              description,
+              ai_instruction: aiInstruction,
+              created_at: existing?.created_at ?? now,
+              updated_at: now,
+            });
+            onMutate?.();
+            return { success: true, meta: { changes: 1 } };
+          }
+
+          if (sql.includes("UPDATE mcp_groups")) {
+            const [nextName, description, aiInstruction, targetName] = bound as [
+              string,
+              string,
+              string,
+              string,
+            ];
+            const existing = groups.get(targetName);
+            if (!existing) {
+              return { success: true, meta: { changes: 0 } };
+            }
+            groups.delete(targetName);
+            groups.set(nextName, {
+              name: nextName,
+              description,
+              ai_instruction: aiInstruction,
+              created_at: existing.created_at,
+              updated_at: formatSqlTimestamp(),
+            });
+            onMutate?.();
+            return { success: true, meta: { changes: 1 } };
+          }
+
+          if (sql.includes("DELETE FROM mcp_groups")) {
+            const [name] = bound as [string];
+            const existed = groups.delete(name);
+            if (existed) {
+              onMutate?.();
+            }
+            return { success: true, meta: { changes: existed ? 1 : 0 } };
+          }
+
+          if (sql.includes("INSERT INTO gateway_settings")) {
+            const [key, value] = bound as [string, string];
+            settings.set(key, {
+              key,
+              value,
+              updated_at: formatSqlTimestamp(),
+            });
+            onMutate?.();
+            return { success: true, meta: { changes: 1 } };
+          }
+
           if (sql.includes("INSERT INTO admin_config")) {
             if (adminConfig !== null) {
               return { success: true, meta: { changes: 0 } };
@@ -418,7 +558,31 @@ export function createInMemoryD1(
             return adminConfig as unknown as T | null;
           }
 
+          if (sql.includes("FROM mcp_groups")) {
+            const [name] = bound as [string];
+            return (groups.get(name) ?? null) as unknown as T | null;
+          }
+
+          if (sql.includes("FROM gateway_settings")) {
+            const [key] = bound as [string];
+            return (settings.get(key) ?? null) as unknown as T | null;
+          }
+
           if (sql.includes("FROM mcp_servers")) {
+            if (sql.includes("UPPER(short_id) = UPPER(?)")) {
+              const target = String(bound[0] ?? "").toUpperCase();
+              for (const row of servers.values()) {
+                if (row.short_id && row.short_id.toUpperCase() === target) {
+                  if (sql.includes("SELECT 1 AS found")) {
+                    return { found: 1 } as unknown as T;
+                  }
+                  if (row.status === "active") {
+                    return row as unknown as T;
+                  }
+                }
+              }
+              return null;
+            }
             const [alias] = bound as [string];
             const record = servers.get(alias);
             if (!record || record.status !== "active") {
@@ -436,6 +600,21 @@ export function createInMemoryD1(
         },
 
         async all<T = unknown>(): Promise<D1Result<T>> {
+          if (sql.includes("FROM mcp_groups")) {
+            const results = Array.from(groups.values())
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((g) => ({
+                name: g.name,
+                description: g.description,
+                ai_instruction: g.ai_instruction,
+              }));
+            return {
+              results: results as unknown as T[],
+              success: true,
+              meta: { changes: 0 },
+            };
+          }
+
           if (sql.includes("GROUP BY group_name")) {
             const counts = new Map<string, number>();
             for (const row of servers.values()) {
@@ -468,8 +647,10 @@ export function createInMemoryD1(
               .map((row) => ({
                 id: row.id,
                 alias: row.alias,
+                short_id: row.short_id ?? null,
                 group_name: row.group_name ?? "General",
                 description: row.description ?? "",
+                ai_instruction: row.ai_instruction ?? "",
                 url: row.url,
                 transport_type: row.transport_type,
                 auth_type:
@@ -540,6 +721,8 @@ export function createInMemoryD1(
     db,
     servers,
     logs,
+    groups,
+    settings,
     getNextServerId: () => nextServerId,
     getNextLogId: () => nextLogId,
     getAdminConfig: () => (adminConfig ? { ...adminConfig } : null),
@@ -647,6 +830,8 @@ export async function buildNodeEnv(): Promise<Env & { flushPersistence?: () => P
       logs: d1Ref.logs,
       r2: Array.from(r2Ref.store.entries()),
       adminConfig: d1Ref.getAdminConfig(),
+      groups: Array.from(d1Ref.groups.values()),
+      settings: Array.from(d1Ref.settings.values()),
     }));
   };
 

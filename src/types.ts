@@ -50,8 +50,10 @@ export interface CachedToolSchema {
 export interface McpServerRecord {
   id: number;
   alias: string;
+  short_id?: string | null;
   group_name?: string;
   description?: string;
+  ai_instruction?: string;
   url: string;
   transport_type: TransportType;
   auth_type?: AuthType;
@@ -68,8 +70,10 @@ export interface McpServerRecord {
 export interface McpServerPublicInfo {
   id: number;
   alias: string;
+  short_id: string;
   group_name: string;
   description: string;
+  ai_instruction: string;
   url: string;
   transport_type: TransportType;
   auth_type: AuthType;
@@ -85,6 +89,22 @@ export interface McpServerPublicInfo {
 export interface McpGroupSummary {
   name: string;
   count: number;
+  description?: string;
+  ai_instruction?: string;
+}
+
+export interface McpGroupRecord {
+  name: string;
+  description: string;
+  ai_instruction: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GatewaySettingRecord {
+  key: string;
+  value: string;
+  updated_at: string;
 }
 
 export interface ExecutionLogInput {
@@ -113,6 +133,7 @@ export interface McpAgentContext {
   agentName?: string;
   readOnly?: boolean;
   allowedGroups?: string[];
+  masterInstruction?: string;
 }
 
 export interface OAuthStateRecord {

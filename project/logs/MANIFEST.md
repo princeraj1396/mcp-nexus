@@ -43,3 +43,9 @@ Index of all implementation and fix logs under `project/logs/`.
 | `uip-phase-04-modals-drawer.md` | File | UIP-Phase-04 | Modal form ergonomics, section headers, slide-over drawer entrance animations, blur, schema preformatting & quick-copy actions in `src/admin/ui.ts` |
 | `uip-phase-05-mobile-a11y-freeze.md` | File | UIP-Phase-05 | Mobile touch targets, keyboard focus-visible rings, ESC modal dismissal, docs sync, and BASELINE-09 freeze |
 | `uip-compact-design.md` | File | UIP-Compact | Ultra-compact, small-size, clean and professional developer-grade UI refactoring in `src/admin/ui.ts` |
+| `aiid-phase-01-schema-storage.md` | File | AIID-Phase-01 | Schema & storage upgrade for 5-char `short_id`, `ai_instruction`, `mcp_groups`, `gateway_settings`, D1 auto-migration, and Node mock parity |
+| `aiid-phase-02-gateway-instructions.md` | File | AIID-Phase-02 | Master Gateway Entry Instructions (`initialize.instructions` + `list_mcps`), `alias`/`short_id` dual routing, and Group/Per-MCP AI instructions |
+| `aiid-phase-03-admin-api.md` | File | AIID-Phase-03 | Admin REST Control API updates for `short_id`/`aiInstruction`, `/api/admin/groups*` Group Identity CRUD, and `/api/admin/instructions` |
+| `aiid-phase-04-control-panel-ui.md` | File | AIID-Phase-04 | Ultra-compact Control Panel UI (`src/admin/ui.ts`) for `short_id` badges, AI instructions, `+ Add Group` modal, context banner, and Master AI Instructions page |
+| `aiid-phase-05-tests-docs-freeze.md` | File | AIID-Phase-05 | End-to-end Vitest suite (`tests/ai-identity.test.ts`, 10/10 suites, 82/82 tests), `project/` + `docs/` sync, and `BASELINE-11` freeze |
+| `aiid-patch-01-group-select.md` | File | AIID-Patch-01 | Converted Add/Edit MCP Server modal Group field (`#srv-group`) from `<input>` + `<datalist>` to a native `<select>` dropdown populated with added groups |

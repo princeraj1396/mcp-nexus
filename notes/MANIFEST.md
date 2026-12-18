@@ -14,3 +14,4 @@ Index of all subfolders and files under `notes/`.
 | `cf-pages-readiness-audit/` | Folder | PFR-Audit (`BASELINE-06`) | Deep source-code forensic audit of all app routes/modules/manifests + Wrangler/Cloudflare Pages blockers (`BUG-CFP-01`..`06`), `PFR-Phase-01`..`03` & `PFR-Patch-01` completion logs |
 | `multi-agent-hardening-plan/` | Folder | MAH-Plan (`BASELINE-06`) | Forensic audit, Scope Locks, 4-phase roadmap (`MAH-Phase-01`..`04`), error-handling matrix, completion tracker & actual status ledger for multi-agent concurrency hardening |
 | `ui-polish-plan/` | Folder | UI-Polish | UI-Only forensic audit of `src/admin/ui.ts`, design suggestions, and phase roadmap |
+| `ai-identity-plan/` | Folder | AIID-Phase 01–05 | Forensic audit, exact Scope Locks, 5-phase roadmap, error matrix & status ledger for Per-MCP 5-char Unique ID, Description/Instructions, Group Identity & Master AI Instructions |

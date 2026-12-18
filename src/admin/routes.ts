@@ -12,16 +12,27 @@ import {
 } from "../proxy/oauth";
 import { validateRemoteMcpUrl } from "../proxy/transport";
 import {
+  allocateUniqueShortId,
   consumeOAuthState,
+  DEFAULT_GROUP_NAME,
+  deleteMcpGroup,
   deleteMcpServer,
+  getGatewaySetting,
+  getMcpGroup,
   getMcpServerByAlias,
   listExecutionLogs,
   listGroups,
   listMcpServers,
+  MASTER_AI_INSTRUCTION_KEY,
+  MAX_AI_INSTRUCTION_LENGTH,
+  MAX_MASTER_INSTRUCTION_LENGTH,
   normalizeGroupName,
+  resolveMcpServerByIdentifier,
   saveOAuthState,
+  setGatewaySetting,
   updateMcpServerMeta,
   updateOAuthTokens,
+  upsertMcpGroup,
   upsertMcpServer,
   type UpdateMcpServerMetaPatch,
 } from "../storage/d1";
@@ -64,6 +75,7 @@ const createServerSchema = z.object({
   alias: z.string().trim().min(1).max(64).regex(ALIAS_REGEX, ALIAS_ERROR),
   group: z.string().max(40).optional(),
   description: z.string().max(500).optional(),
+  aiInstruction: z.string().max(MAX_AI_INSTRUCTION_LENGTH).optional(),
   url: z.string().trim().url("Valid http:// or https:// URL is required."),
   transport: z
     .enum(["auto", "streamable-http", "sse"])
@@ -85,6 +97,7 @@ const updateServerSchema = z.object({
     .optional(),
   group: z.string().max(40).optional(),
   description: z.string().max(500).optional(),
+  aiInstruction: z.string().max(MAX_AI_INSTRUCTION_LENGTH).optional(),
   url: z.string().trim().url("Valid http:// or https:// URL is required.").optional(),
   transport: z.enum(["auto", "streamable-http", "sse"]).optional(),
   authType: z.enum(["none", "bearer", "oauth2"]).optional(),
@@ -93,6 +106,35 @@ const updateServerSchema = z.object({
   oauthConfig: oauthConfigInputSchema.optional(),
   refreshTools: z.boolean().optional().default(false),
 });
+
+const createGroupSchema = z.object({
+  name: z.string().trim().min(1, "Group name is required.").max(40),
+  description: z.string().max(500).optional().default(""),
+  aiInstruction: z
+    .string()
+    .max(MAX_AI_INSTRUCTION_LENGTH)
+    .optional()
+    .default(""),
+});
+
+const updateGroupSchema = z.object({
+  newName: z.string().trim().min(1).max(40).optional(),
+  description: z.string().max(500).optional(),
+  aiInstruction: z.string().max(MAX_AI_INSTRUCTION_LENGTH).optional(),
+});
+
+const updateInstructionsSchema = z.object({
+  masterInstruction: z
+    .string()
+    .max(
+      MAX_MASTER_INSTRUCTION_LENGTH,
+      `Master AI instruction cannot exceed ${MAX_MASTER_INSTRUCTION_LENGTH} characters.`,
+    ),
+});
+
+function isSchemaMigrationPendingError(message: string): boolean {
+  return message.includes("schema migration is pending");
+}
 
 function requireEncryptionKey(env: Env): string {
   const key = env.ENCRYPTION_KEY?.trim();
@@ -301,10 +343,11 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // 1) GET /api/admin/overview
   router.get("/api/admin/overview", async (c) => {
-    const [servers, groups, recentLogs] = await Promise.all([
+    const [servers, groups, recentLogs, masterSetting] = await Promise.all([
       listMcpServers(c.env.DB),
       listGroups(c.env.DB),
       listExecutionLogs(c.env.DB, { limit: 10 }),
+      getGatewaySetting(c.env.DB, MASTER_AI_INSTRUCTION_KEY),
     ]);
 
     const authBreakdown = { none: 0, bearer: 0, oauth2: 0 };
@@ -328,15 +371,20 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
     const origin = resolvePublicOrigin(c);
     const slug = c.env.SECRET_SLUG?.trim() ?? "";
     const hasSlug = slug.length > 0;
+    const hasMasterInstruction = Boolean(
+      masterSetting?.value && masterSetting.value.trim().length > 0,
+    );
 
     return c.json({
       version: APP_VERSION,
+      hasMasterInstruction,
       stats: {
         totalServers: servers.length,
         totalGroups: groups.length,
         totalTools,
         recentLogCount: recentLogs.length,
         oauthPendingCount,
+        hasMasterInstruction,
         authBreakdown,
       },
       groups,
@@ -395,8 +443,10 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
       if (searchQuery) {
         const haystacks = [
           srv.alias.toLowerCase(),
+          (srv.short_id ?? "").toLowerCase(),
           srv.group_name.toLowerCase(),
           srv.description.toLowerCase(),
+          (srv.ai_instruction ?? "").toLowerCase(),
           srv.url.toLowerCase(),
           ...srv.tools.map((t) => t.name.toLowerCase()),
         ];
@@ -442,6 +492,9 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
     try {
       const groupName = normalizeGroupName(data.group);
       const description = (data.description ?? "").trim().slice(0, 500);
+      const aiInstruction = (data.aiInstruction ?? "")
+        .trim()
+        .slice(0, MAX_AI_INSTRUCTION_LENGTH);
       validateRemoteMcpUrl(data.url);
 
       const existing = await getMcpServerByAlias(c.env.DB, data.alias);
@@ -543,6 +596,7 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
         }
       }
 
+      const shortId = await allocateUniqueShortId(c.env.DB);
       await upsertMcpServer(c.env.DB, {
         alias: data.alias,
         url: data.url,
@@ -551,6 +605,8 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
         toolsCache: tools,
         groupName,
         description,
+        aiInstruction,
+        shortId,
         authType: data.authType,
         encryptedOAuthConfig,
         encryptedOAuthTokens,
@@ -581,11 +637,16 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // 4) PATCH /api/admin/servers/:alias
   router.patch("/api/admin/servers/:alias", async (c) => {
-    const alias = c.req.param("alias");
-    const existing = await getMcpServerByAlias(c.env.DB, alias);
+    const rawIdentifier = c.req.param("alias");
+    const existing = await resolveMcpServerByIdentifier(
+      c.env.DB,
+      rawIdentifier,
+    );
     if (!existing) {
-      return c.json({ error: `MCP server '${alias}' not found.` }, 404);
+      return c.json({ error: `MCP server '${rawIdentifier}' not found.` }, 404);
     }
+
+    const alias = existing.alias;
 
     let body: unknown;
     try {
@@ -616,8 +677,11 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
     try {
       if (data.newAlias && data.newAlias !== alias) {
-        const conflict = await getMcpServerByAlias(c.env.DB, data.newAlias);
-        if (conflict) {
+        const conflict = await resolveMcpServerByIdentifier(
+          c.env.DB,
+          data.newAlias,
+        );
+        if (conflict && conflict.alias !== alias) {
           return c.json(
             {
               error: `Cannot rename '${alias}' to '${data.newAlias}': alias already exists.`,
@@ -640,6 +704,11 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
       }
       if (data.description !== undefined) {
         patch.description = data.description.trim().slice(0, 500);
+      }
+      if (data.aiInstruction !== undefined) {
+        patch.aiInstruction = data.aiInstruction
+          .trim()
+          .slice(0, MAX_AI_INSTRUCTION_LENGTH);
       }
       if (data.url !== undefined) {
         patch.url = data.url;
@@ -801,11 +870,16 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // 5) POST /api/admin/servers/:alias/test
   router.post("/api/admin/servers/:alias/test", async (c) => {
-    const alias = c.req.param("alias");
-    const existing = await getMcpServerByAlias(c.env.DB, alias);
+    const rawIdentifier = c.req.param("alias");
+    const existing = await resolveMcpServerByIdentifier(
+      c.env.DB,
+      rawIdentifier,
+    );
     if (!existing) {
-      return c.json({ error: `MCP server '${alias}' not found.` }, 404);
+      return c.json({ error: `MCP server '${rawIdentifier}' not found.` }, 404);
     }
+
+    const alias = existing.alias;
 
     try {
       const discovered = await discoverRemoteMcpForRecord({
@@ -839,12 +913,19 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
 
   // 6) DELETE /api/admin/servers/:alias
   router.delete("/api/admin/servers/:alias", async (c) => {
-    const alias = c.req.param("alias");
-    const deleted = await deleteMcpServer(c.env.DB, alias);
-    if (!deleted) {
-      return c.json({ error: `MCP server '${alias}' not found.` }, 404);
+    const rawIdentifier = c.req.param("alias");
+    const existing = await resolveMcpServerByIdentifier(
+      c.env.DB,
+      rawIdentifier,
+    );
+    if (!existing) {
+      return c.json({ error: `MCP server '${rawIdentifier}' not found.` }, 404);
     }
-    return c.json({ deleted: true, alias });
+    const deleted = await deleteMcpServer(c.env.DB, existing.alias);
+    if (!deleted) {
+      return c.json({ error: `MCP server '${existing.alias}' not found.` }, 404);
+    }
+    return c.json({ deleted: true, alias: existing.alias });
   });
 
   // 7) POST /api/admin/servers/:alias/oauth/start
@@ -1168,6 +1249,271 @@ export function createAdminApiRoutes(): Hono<{ Bindings: Env }> {
       ]);
       const isNotFound = safeMsg.includes("not found");
       return c.json({ error: safeMsg }, isNotFound ? 404 : 400);
+    }
+  });
+
+  // 11) Group Identity CRUD (/api/admin/groups*)
+  router.get("/api/admin/groups", async (c) => {
+    const groups = await listGroups(c.env.DB);
+    return c.json({ groups });
+  });
+
+  router.post("/api/admin/groups", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON request body." }, 400);
+    }
+
+    const parsed = createGroupSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Validation failed",
+          details: parsed.error.issues.map((i) => i.message),
+        },
+        400,
+      );
+    }
+
+    try {
+      const normalizedName = normalizeGroupName(parsed.data.name);
+      const existingGroup = await getMcpGroup(c.env.DB, normalizedName);
+      const group = await upsertMcpGroup(c.env.DB, {
+        name: normalizedName,
+        description: parsed.data.description,
+        aiInstruction: parsed.data.aiInstruction,
+      });
+      const groups = await listGroups(c.env.DB);
+      return c.json({ group, groups }, existingGroup ? 200 : 201);
+    } catch (error) {
+      const safeMsg = getSafeError(error, [
+        c.env.SECRET_SLUG,
+        c.env.ENCRYPTION_KEY,
+        c.env.ADMIN_PASSWORD,
+      ]);
+      if (isSchemaMigrationPendingError(safeMsg)) {
+        return c.json(
+          { error: safeMsg, code: "SCHEMA_MIGRATION_PENDING" },
+          503,
+        );
+      }
+      return c.json({ error: safeMsg }, 400);
+    }
+  });
+
+  router.patch("/api/admin/groups/:name", async (c) => {
+    let rawName = c.req.param("name");
+    try {
+      rawName = decodeURIComponent(rawName);
+    } catch {
+      return c.json({ error: "Invalid group name encoding." }, 400);
+    }
+
+    let targetName: string;
+    try {
+      targetName = normalizeGroupName(rawName);
+    } catch (error) {
+      return c.json(
+        {
+          error: error instanceof Error ? error.message : "Invalid group name.",
+        },
+        400,
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON request body." }, 400);
+    }
+
+    const parsed = updateGroupSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Validation failed",
+          details: parsed.error.issues.map((i) => i.message),
+        },
+        400,
+      );
+    }
+
+    try {
+      const [existingMeta, memberServers, allGroups] = await Promise.all([
+        getMcpGroup(c.env.DB, targetName),
+        listMcpServers(c.env.DB, { group: targetName }),
+        listGroups(c.env.DB),
+      ]);
+
+      if (!existingMeta && memberServers.length === 0) {
+        return c.json({ error: `Group '${targetName}' not found.` }, 404);
+      }
+
+      const nextName =
+        parsed.data.newName !== undefined
+          ? normalizeGroupName(parsed.data.newName)
+          : targetName;
+
+      if (nextName !== targetName) {
+        if (targetName === DEFAULT_GROUP_NAME) {
+          return c.json(
+            { error: "The default 'General' group cannot be renamed." },
+            400,
+          );
+        }
+        const hasConflict = allGroups.some(
+          (grp) => grp.name.toLowerCase() === nextName.toLowerCase(),
+        );
+        if (hasConflict) {
+          return c.json(
+            {
+              error: `Cannot rename '${targetName}' to '${nextName}': group '${nextName}' already exists.`,
+            },
+            409,
+          );
+        }
+      }
+
+      const group = await upsertMcpGroup(c.env.DB, {
+        name: targetName,
+        newName: nextName,
+        description: parsed.data.description,
+        aiInstruction: parsed.data.aiInstruction,
+      });
+      const groups = await listGroups(c.env.DB);
+      return c.json({ group, groups });
+    } catch (error) {
+      const safeMsg = getSafeError(error, [
+        c.env.SECRET_SLUG,
+        c.env.ENCRYPTION_KEY,
+        c.env.ADMIN_PASSWORD,
+      ]);
+      if (isSchemaMigrationPendingError(safeMsg)) {
+        return c.json(
+          { error: safeMsg, code: "SCHEMA_MIGRATION_PENDING" },
+          503,
+        );
+      }
+      if (safeMsg.includes("already exists")) {
+        return c.json({ error: safeMsg }, 409);
+      }
+      return c.json({ error: safeMsg }, 400);
+    }
+  });
+
+  router.delete("/api/admin/groups/:name", async (c) => {
+    let rawName = c.req.param("name");
+    try {
+      rawName = decodeURIComponent(rawName);
+    } catch {
+      return c.json({ error: "Invalid group name encoding." }, 400);
+    }
+
+    let targetName: string;
+    try {
+      targetName = normalizeGroupName(rawName);
+    } catch (error) {
+      return c.json(
+        {
+          error: error instanceof Error ? error.message : "Invalid group name.",
+        },
+        400,
+      );
+    }
+
+    if (targetName === DEFAULT_GROUP_NAME) {
+      return c.json(
+        { error: "The default 'General' group cannot be deleted." },
+        400,
+      );
+    }
+
+    try {
+      const result = await deleteMcpGroup(c.env.DB, targetName);
+      if (!result.deleted) {
+        return c.json({ error: `Group '${targetName}' not found.` }, 404);
+      }
+      const groups = await listGroups(c.env.DB);
+      return c.json({
+        deleted: true,
+        name: targetName,
+        reassignedCount: result.reassignedCount,
+        groups,
+      });
+    } catch (error) {
+      const safeMsg = getSafeError(error, [
+        c.env.SECRET_SLUG,
+        c.env.ENCRYPTION_KEY,
+        c.env.ADMIN_PASSWORD,
+      ]);
+      if (isSchemaMigrationPendingError(safeMsg)) {
+        return c.json(
+          { error: safeMsg, code: "SCHEMA_MIGRATION_PENDING" },
+          503,
+        );
+      }
+      return c.json({ error: safeMsg }, 400);
+    }
+  });
+
+  // 12) Master AI Entry Instructions (/api/admin/instructions)
+  router.get("/api/admin/instructions", async (c) => {
+    const setting = await getGatewaySetting(
+      c.env.DB,
+      MASTER_AI_INSTRUCTION_KEY,
+    );
+    return c.json({
+      masterInstruction: setting?.value ?? "",
+      updatedAt: setting?.updated_at ?? null,
+    });
+  });
+
+  router.put("/api/admin/instructions", async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON request body." }, 400);
+    }
+
+    const parsed = updateInstructionsSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Validation failed",
+          details: parsed.error.issues.map((i) => i.message),
+        },
+        400,
+      );
+    }
+
+    try {
+      const saved = await setGatewaySetting(
+        c.env.DB,
+        MASTER_AI_INSTRUCTION_KEY,
+        parsed.data.masterInstruction,
+      );
+      return c.json({
+        ok: true,
+        masterInstruction: saved.value,
+        updatedAt: saved.updated_at,
+      });
+    } catch (error) {
+      const safeMsg = getSafeError(error, [
+        c.env.SECRET_SLUG,
+        c.env.ENCRYPTION_KEY,
+        c.env.ADMIN_PASSWORD,
+      ]);
+      if (isSchemaMigrationPendingError(safeMsg)) {
+        return c.json(
+          { error: safeMsg, code: "SCHEMA_MIGRATION_PENDING" },
+          503,
+        );
+      }
+      return c.json({ error: safeMsg }, 500);
     }
   });
 

@@ -142,10 +142,13 @@ export function renderAdminPanelHtml(): string {
     .btn:focus-visible,
     .seg-btn:focus-visible,
     .group-btn:focus-visible,
+    .group-edit-btn:focus-visible,
+    .short-id-badge:focus-visible,
+    .nav-item-btn:focus-visible,
     .theme-toggle:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-      box-shadow: 0 0 0 3px var(--accent-subtle);
+      box-shadow: 0 0 0 3px var(--accent-tint);
     }
 
     .tabular {
@@ -401,11 +404,98 @@ export function renderAdminPanelHtml(): string {
       gap: 8px;
     }
 
+    .nav-section-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 4px 4px 6px;
+    }
+
     .nav-section-title {
-      padding: 8px 6px 4px;
+      padding: 0;
       font-size: 11px;
       font-weight: 600;
       color: var(--text-muted);
+    }
+
+    .nav-add-btn {
+      min-height: 22px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      line-height: 1;
+      transition: background-color 140ms, border-color 140ms, color 140ms;
+    }
+
+    .nav-add-btn:hover {
+      background: var(--accent-tint);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .nav-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 10px 4px 6px;
+    }
+
+    .nav-item-btn {
+      width: 100%;
+      min-height: 30px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-align: left;
+      transition: background-color 140ms, color 140ms, border-color 140ms;
+    }
+
+    .nav-item-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .nav-item-btn.active {
+      background: var(--accent-tint);
+      color: var(--accent);
+      border-color: var(--border);
+    }
+
+    .nav-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .nav-status-pill {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 999px;
+      line-height: 1.2;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+    }
+
+    .nav-status-pill.is-active {
+      background: var(--success-tint);
+      color: var(--success);
+      border-color: rgba(21, 128, 61, 0.25);
     }
 
     .group-nav {
@@ -414,10 +504,19 @@ export function renderAdminPanelHtml(): string {
       gap: 2px;
     }
 
+    .group-item-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-width: 0;
+    }
+
     .group-btn {
+      flex: 1;
+      min-width: 0;
       width: 100%;
       min-height: 28px;
-      padding: 0 8px;
+      padding: 0 7px;
       border-radius: var(--radius-sm);
       border: 1px solid transparent;
       background: transparent;
@@ -443,10 +542,54 @@ export function renderAdminPanelHtml(): string {
       font-weight: 600;
     }
 
+    .group-name-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
     .group-name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .group-meta-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .group-edit-btn {
+      width: 24px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: var(--radius-xs);
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      opacity: 0.45;
+      transition: opacity 140ms, background-color 140ms, color 140ms, border-color 140ms;
+    }
+
+    .group-item-row:hover .group-edit-btn,
+    .group-item-row:focus-within .group-edit-btn,
+    .group-edit-btn:hover {
+      opacity: 1;
+    }
+
+    .group-edit-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--border);
+      color: var(--text);
     }
 
     .sidebar-footer {
@@ -806,6 +949,14 @@ export function renderAdminPanelHtml(): string {
       min-width: 0;
     }
 
+    .srv-alias-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
     .srv-alias {
       font-size: 13px;
       font-weight: 700;
@@ -813,9 +964,48 @@ export function renderAdminPanelHtml(): string {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      display: flex;
-      align-items: center;
-      gap: 5px;
+      min-width: 0;
+    }
+
+    .short-id-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 1px 5px;
+      min-height: 18px;
+      border-radius: var(--radius-xs);
+      background: var(--accent-tint);
+      color: var(--accent);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1.2;
+      transition: background-color 120ms, border-color 120ms, color 120ms;
+    }
+
+    .short-id-badge:hover {
+      border-color: var(--accent);
+    }
+
+    .short-id-badge.is-copied {
+      background: var(--success-tint);
+      color: var(--success);
+      border-color: var(--success);
+    }
+
+    .ai-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: var(--success-tint);
+      color: var(--success);
+      border: 1px solid rgba(21, 128, 61, 0.22);
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1.2;
     }
 
     .srv-url {
@@ -835,6 +1025,207 @@ export function renderAdminPanelHtml(): string {
       overflow: hidden;
       text-overflow: ellipsis;
       margin-top: 1px;
+    }
+
+    /* Group Context Banner */
+    .group-context-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .group-context-banner.is-empty {
+      padding: 6px 12px;
+      border-left-color: var(--border-strong);
+      align-items: center;
+    }
+
+    .group-context-main {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .group-context-head {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .group-context-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .group-context-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .group-context-ai {
+      margin-top: 3px;
+      padding: 5px 8px;
+      border-radius: var(--radius-xs);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 92px;
+      overflow-y: auto;
+    }
+
+    /* Master AI Instructions View */
+    .instructions-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .instructions-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .instructions-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .instructions-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .instructions-sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      max-width: 720px;
+      line-height: 1.45;
+    }
+
+    .instructions-textarea {
+      min-height: 290px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      padding: 10px 12px;
+    }
+
+    .instructions-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .instructions-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .instructions-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .drawer-ai-box {
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      border-radius: var(--radius-xs);
+      background: var(--accent-tint);
+      border: 1px solid var(--border);
+    }
+
+    .drawer-ai-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 3px;
+    }
+
+    .drawer-ai-text {
+      font-size: 11.5px;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.45;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .char-counter {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .char-counter.is-limit {
+      color: var(--danger);
+      font-weight: 600;
+    }
+
+    .modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .mobile-quick-row {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
     }
 
     .srv-meta {
@@ -1048,7 +1439,7 @@ export function renderAdminPanelHtml(): string {
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-tertiary);
+      color: var(--text-muted);
       margin: 8px 0 4px;
       padding-bottom: 2px;
       border-bottom: 1px dashed var(--border);
@@ -1066,8 +1457,29 @@ export function renderAdminPanelHtml(): string {
       font-size: 12px;
     }
 
+    .modal .textarea {
+      min-height: 48px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+
     .modal-sm {
       max-width: 380px;
+    }
+
+    .modal-md {
+      max-width: 460px;
+    }
+
+    .modal-footer-split {
+      justify-content: space-between;
+    }
+
+    .modal-footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
     }
 
     .modal-head {
@@ -1262,6 +1674,7 @@ export function renderAdminPanelHtml(): string {
       }
       .search-wrap {
         width: 100%;
+        max-width: none;
       }
       .segmented {
         width: 100%;
@@ -1277,10 +1690,24 @@ export function renderAdminPanelHtml(): string {
         padding: 8px 10px;
       }
       .mobile-groups {
-        padding: 8px 0;
+        padding: 4px 0 8px;
         gap: 6px;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
+      }
+      .mobile-groups .seg-btn {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text-secondary);
+        white-space: nowrap;
+        flex: 0 0 auto;
+        padding: 0 14px;
+        min-height: 40px;
+      }
+      .mobile-groups .seg-btn.active {
+        background: var(--accent-tint);
+        border-color: var(--accent);
+        color: var(--accent);
       }
       .group-btn {
         min-height: 42px;
@@ -1308,9 +1735,33 @@ export function renderAdminPanelHtml(): string {
         flex-direction: column-reverse;
         gap: 8px;
       }
+      .modal-footer-right {
+        width: 100%;
+        flex-direction: column-reverse;
+        margin-left: 0;
+      }
       .modal-footer .btn {
         width: 100%;
         min-height: 44px;
+      }
+      .mobile-quick-row .btn {
+        flex: 1;
+        min-height: 40px;
+      }
+      .instructions-actions {
+        width: 100%;
+      }
+      .instructions-actions .btn {
+        flex: 1;
+        min-height: 44px;
+      }
+      .group-context-banner {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .group-context-banner .btn {
+        align-self: flex-start;
+        min-height: 36px;
       }
       .drawer {
         max-width: 100%;
@@ -1326,6 +1777,9 @@ export function renderAdminPanelHtml(): string {
         min-height: 44px;
         font-size: 14px;
       }
+      .textarea {
+        font-size: 14px;
+      }
       .toast-region {
         bottom: 12px;
         right: 12px;
@@ -1337,6 +1791,9 @@ export function renderAdminPanelHtml(): string {
     @media (max-width: 960px) {
       .mobile-only {
         display: inline-flex;
+      }
+      .mobile-quick-row {
+        display: flex;
       }
       .app-shell {
         grid-template-columns: 1fr;
@@ -1502,8 +1959,20 @@ export function renderAdminPanelHtml(): string {
           </svg>
           <span>mcp-nexus</span>
         </div>
-        <div class="nav-section-title">Groups</div>
+        <div class="nav-section-row">
+          <div class="nav-section-title">Groups</div>
+          <button id="add-group-btn" class="nav-add-btn" type="button" aria-label="Add new group">+ Add</button>
+        </div>
         <nav id="sidebar-groups" class="group-nav"></nav>
+        <div class="nav-divider"></div>
+        <div class="nav-section-title" style="padding: 2px 6px 4px;">Gateway</div>
+        <button id="nav-instructions-btn" class="nav-item-btn" type="button" aria-label="Master AI Instructions">
+          <span class="nav-item-left">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>
+            <span class="group-name">AI Instructions</span>
+          </span>
+          <span id="nav-instructions-badge" class="nav-status-pill">Empty</span>
+        </button>
       </div>
       <div class="sidebar-footer">
         <button id="sidebar-theme-toggle-btn" class="btn btn-ghost theme-toggle" type="button" aria-label="Toggle theme" style="justify-content: flex-start;">
@@ -1532,104 +2001,149 @@ export function renderAdminPanelHtml(): string {
       </header>
 
       <main class="workspace">
-        <section class="gateway-bar gateway-hub" aria-label="Master MCP endpoint">
-          <div class="gateway-hub-header">
-            <div class="gateway-title-wrap">
-              <span class="gateway-label">Master MCP Gateway</span>
-              <span class="gw-status-badge"><span class="status-dot"></span> Ready</span>
+        <div id="servers-workspace">
+          <section class="gateway-bar gateway-hub" aria-label="Master MCP endpoint">
+            <div class="gateway-hub-header">
+              <div class="gateway-title-wrap">
+                <span class="gateway-label">Master MCP Gateway</span>
+                <span class="gw-status-badge"><span class="status-dot"></span> Ready</span>
+              </div>
+              <div class="segmented" role="tablist" aria-label="Endpoint protocol">
+                <button id="gw-tab-mcp" class="seg-btn active" type="button">Streamable HTTP</button>
+                <button id="gw-tab-sse" class="seg-btn" type="button">SSE</button>
+              </div>
             </div>
-            <div class="segmented" role="tablist" aria-label="Endpoint protocol">
-              <button id="gw-tab-mcp" class="seg-btn active" type="button">Streamable HTTP</button>
-              <button id="gw-tab-sse" class="seg-btn" type="button">SSE</button>
+            <div class="gateway-url-row">
+              <code id="gateway-url-display" class="gateway-url-box" title="Click to select all">—</code>
+              <div class="gateway-actions">
+                <button id="toggle-secret-btn" class="btn btn-sm" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>Show URL</span>
+                </button>
+                <button id="copy-gateway-btn" class="btn btn-sm btn-primary" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                  <span>Copy URL</span>
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="gateway-url-row">
-            <code id="gateway-url-display" class="gateway-url-box" title="Click to select all">—</code>
-            <div class="gateway-actions">
-              <button id="toggle-secret-btn" class="btn btn-sm" type="button">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                <span>Show URL</span>
-              </button>
-              <button id="copy-gateway-btn" class="btn btn-sm btn-primary" type="button">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                <span>Copy URL</span>
-              </button>
+            <div class="gateway-hub-footer">
+              <span class="compat-label">Client Compatibility:</span>
+              <div class="compat-pills">
+                <span class="compat-pill">Claude Desktop</span>
+                <span class="compat-pill">Cursor</span>
+                <span class="compat-pill">Windsurf</span>
+                <span class="compat-pill">Cline</span>
+                <span class="compat-pill">Continue</span>
+                <span class="compat-pill">OpenAI Agents</span>
+              </div>
             </div>
-          </div>
-          <div class="gateway-hub-footer">
-            <span class="compat-label">Client Compatibility:</span>
-            <div class="compat-pills">
-              <span class="compat-pill">Claude Desktop</span>
-              <span class="compat-pill">Cursor</span>
-              <span class="compat-pill">Windsurf</span>
-              <span class="compat-pill">Cline</span>
-              <span class="compat-pill">Continue</span>
-              <span class="compat-pill">OpenAI Agents</span>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <div id="oauth-fallback-banner" class="alert alert-info hidden">
-          <span id="oauth-fallback-text">Popup blocked by browser. </span>
-          <a id="oauth-fallback-link" href="#" target="_top" style="font-weight: 700; color: inherit;">Open Authorization Page</a>
+          <div id="oauth-fallback-banner" class="alert alert-info hidden">
+            <span id="oauth-fallback-text">Popup blocked by browser. </span>
+            <a id="oauth-fallback-link" href="#" target="_top" style="font-weight: 700; color: inherit;">Open Authorization Page</a>
+          </div>
+
+          <div class="kpi-grid tabular" aria-label="Gateway Metrics">
+            <div class="kpi-card">
+              <div class="kpi-label">Connected Servers</div>
+              <div class="kpi-value-wrap">
+                <span id="stat-servers" class="kpi-value">0</span>
+                <span class="kpi-badge kpi-badge-neutral">Registered</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Active Groups</div>
+              <div class="kpi-value-wrap">
+                <span id="stat-groups" class="kpi-value">0</span>
+                <span class="kpi-badge kpi-badge-neutral">Namespaces</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Cached Tools</div>
+              <div class="kpi-value-wrap">
+                <span id="stat-tools" class="kpi-value">0</span>
+                <span class="kpi-badge kpi-badge-info">Ready</span>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">OAuth Security</div>
+              <div class="kpi-value-wrap">
+                <span id="stat-oauth" class="kpi-value">0</span>
+                <span id="stat-oauth-badge" class="kpi-badge kpi-badge-success">Encrypted</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mobile-quick-row">
+            <button id="mobile-add-group-btn" class="btn btn-sm" type="button">+ Add Group</button>
+            <button id="mobile-instructions-btn" class="btn btn-sm" type="button">
+              <span>AI Instructions</span>
+              <span id="mobile-instructions-badge" class="nav-status-pill">Empty</span>
+            </button>
+          </div>
+          <div id="mobile-groups" class="mobile-groups"></div>
+
+          <div id="group-context-banner" class="group-context-banner hidden" aria-label="Selected group identity"></div>
+
+          <div class="toolbar">
+            <div class="search-wrap">
+              <input id="search-input" class="input" type="search" placeholder="Search alias, 5-char ID, group, URL, or tool…" aria-label="Search MCP servers" />
+            </div>
+            <div class="segmented" role="group" aria-label="Filter by authentication mode">
+              <button class="seg-btn auth-filter active" data-auth="" type="button">All</button>
+              <button class="seg-btn auth-filter" data-auth="none" type="button">No Auth</button>
+              <button class="seg-btn auth-filter" data-auth="bearer" type="button">Bearer</button>
+              <button class="seg-btn auth-filter" data-auth="oauth2" type="button">OAuth 2.0</button>
+            </div>
+          </div>
+
+          <div id="dashboard-error" class="alert alert-error hidden"></div>
+
+          <section class="panel-box" aria-label="Connected MCP servers">
+            <div class="server-row server-head">
+              <div>Server</div>
+              <div>Group</div>
+              <div>Authentication</div>
+              <div>Transport &amp; Tools</div>
+              <div style="text-align: right;">Actions</div>
+            </div>
+            <div id="servers-list"></div>
+          </section>
         </div>
 
-        <div class="kpi-grid tabular" aria-label="Gateway Metrics">
-          <div class="kpi-card">
-            <div class="kpi-label">Connected Servers</div>
-            <div class="kpi-value-wrap">
-              <span id="stat-servers" class="kpi-value">0</span>
-              <span class="kpi-badge kpi-badge-neutral">Registered</span>
+        <section id="instructions-view" class="hidden" aria-label="Master AI Instructions">
+          <div class="instructions-panel">
+            <div class="instructions-head">
+              <div>
+                <div class="instructions-title-row">
+                  <h2 class="instructions-title">Master AI Instructions</h2>
+                  <span id="instructions-status-badge" class="nav-status-pill">Empty</span>
+                </div>
+                <p class="instructions-sub">
+                  Define global routing guidelines delivered automatically to AI agents via MCP <span class="mono">initialize.instructions</span> and prepended as <span class="mono">[Master Gateway Instruction]</span> in <span class="mono">list_mcps</span>.
+                </p>
+              </div>
+              <button id="instructions-back-btn" class="btn btn-sm" type="button">Back to Servers</button>
+            </div>
+            <div id="instructions-error" class="alert alert-error hidden"></div>
+            <div class="field" style="margin-bottom: 0;">
+              <div class="field-label-row">
+                <label class="field-label" for="master-instruction-input">Gateway Entry Prompt &amp; Rules</label>
+                <span id="master-instruction-counter" class="char-counter">0 / 10,000</span>
+              </div>
+              <textarea id="master-instruction-input" class="textarea instructions-textarea" maxlength="10000" placeholder="Example: Always call list_mcps first. Use short 5-character IDs when targeting servers with call_tool. Prefer servers in the 'Research' group for web lookups and 'GitHub' group for code changes."></textarea>
+            </div>
+            <div class="instructions-footer">
+              <div class="instructions-meta">
+                <span id="master-instruction-updated" class="tabular">Last updated: Never</span>
+              </div>
+              <div class="instructions-actions">
+                <button id="reload-instructions-btn" class="btn btn-sm" type="button">Reload</button>
+                <button id="save-instructions-btn" class="btn btn-sm btn-primary" type="button">Save Master Instruction</button>
+              </div>
             </div>
           </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Active Groups</div>
-            <div class="kpi-value-wrap">
-              <span id="stat-groups" class="kpi-value">0</span>
-              <span class="kpi-badge kpi-badge-neutral">Namespaces</span>
-            </div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">Cached Tools</div>
-            <div class="kpi-value-wrap">
-              <span id="stat-tools" class="kpi-value">0</span>
-              <span class="kpi-badge kpi-badge-info">Ready</span>
-            </div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label">OAuth Security</div>
-            <div class="kpi-value-wrap">
-              <span id="stat-oauth" class="kpi-value">0</span>
-              <span id="stat-oauth-badge" class="kpi-badge kpi-badge-success">Encrypted</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="mobile-groups" class="mobile-groups"></div>
-
-        <div class="toolbar">
-          <div class="search-wrap">
-            <input id="search-input" class="input" type="search" placeholder="Search alias, group, URL, or tool…" aria-label="Search MCP servers" />
-          </div>
-          <div class="segmented" role="group" aria-label="Filter by authentication mode">
-            <button class="seg-btn auth-filter active" data-auth="" type="button">All</button>
-            <button class="seg-btn auth-filter" data-auth="none" type="button">No Auth</button>
-            <button class="seg-btn auth-filter" data-auth="bearer" type="button">Bearer</button>
-            <button class="seg-btn auth-filter" data-auth="oauth2" type="button">OAuth 2.0</button>
-          </div>
-        </div>
-
-        <div id="dashboard-error" class="alert alert-error hidden"></div>
-
-        <section class="panel-box" aria-label="Connected MCP servers">
-          <div class="server-row server-head">
-            <div>Server</div>
-            <div>Group</div>
-            <div>Authentication</div>
-            <div>Transport &amp; Tools</div>
-            <div style="text-align: right;">Actions</div>
-          </div>
-          <div id="servers-list"></div>
         </section>
       </main>
     </div>
@@ -1639,7 +2153,10 @@ export function renderAdminPanelHtml(): string {
   <div id="server-modal-backdrop" class="backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="server-modal-title">
     <form id="server-form" class="modal">
       <div class="modal-head">
-        <h2 id="server-modal-title" class="modal-title">Add MCP Server</h2>
+        <div class="modal-title-wrap">
+          <h2 id="server-modal-title" class="modal-title">Add MCP Server</h2>
+          <button id="srv-short-id-pill" class="short-id-badge hidden" type="button" title="Copy 5-character unique ID" aria-label="Copy unique server ID"></button>
+        </div>
         <button id="close-server-modal" class="btn btn-ghost btn-sm" type="button">Close</button>
       </div>
       <div id="modal-error" class="alert alert-error hidden"></div>
@@ -1652,30 +2169,41 @@ export function renderAdminPanelHtml(): string {
         </div>
         <div class="field">
           <label class="field-label" for="srv-group">Group</label>
-          <input id="srv-group" class="input" type="text" list="group-suggestions" placeholder="General" />
-          <datalist id="group-suggestions"></datalist>
+          <select id="srv-group" class="select" aria-label="Select group">
+            <option value="General">General</option>
+          </select>
         </div>
       </div>
 
-      <div class="form-section-title" style="margin-top: 14px;">Remote Endpoint &amp; Transport</div>
+      <div class="form-section-title" style="margin-top: 10px;">Remote Endpoint &amp; Transport</div>
       <div class="field">
         <label class="field-label" for="srv-url">Remote MCP URL</label>
         <input id="srv-url" class="input mono" type="url" required placeholder="https://mcp.example.com/mcp" />
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label class="field-label" for="srv-transport">Transport</label>
-          <select id="srv-transport" class="select">
-            <option value="auto">Auto (Streamable HTTP then SSE)</option>
-            <option value="streamable-http">Streamable HTTP</option>
-            <option value="sse">SSE</option>
-          </select>
-        </div>
-        <div class="field">
+      <div class="field">
+        <label class="field-label" for="srv-transport">Transport</label>
+        <select id="srv-transport" class="select">
+          <option value="auto">Auto (Streamable HTTP then SSE)</option>
+          <option value="streamable-http">Streamable HTTP</option>
+          <option value="sse">SSE</option>
+        </select>
+      </div>
+
+      <div class="form-section-title" style="margin-top: 10px;">AI Identity &amp; Guidance</div>
+      <div class="field">
+        <div class="field-label-row">
           <label class="field-label" for="srv-desc">Description (optional)</label>
-          <input id="srv-desc" class="input" type="text" maxlength="500" placeholder="Short purpose note" />
+          <span id="srv-desc-counter" class="char-counter">0 / 500</span>
         </div>
+        <textarea id="srv-desc" class="textarea" rows="2" maxlength="500" placeholder="Short summary of what this MCP server provides"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="srv-ai-instruction">AI Instruction (optional)</label>
+          <span id="srv-ai-counter" class="char-counter">0 / 2000</span>
+        </div>
+        <textarea id="srv-ai-instruction" class="textarea" rows="3" maxlength="2000" placeholder="When, why, and how AI agents should use this MCP server…"></textarea>
       </div>
 
       <div class="form-section-title" style="margin-top: 14px;">Authentication &amp; Security</div>
@@ -1764,6 +2292,57 @@ export function renderAdminPanelHtml(): string {
       <div class="modal-footer">
         <button id="cancel-delete-btn" class="btn" type="button">Cancel</button>
         <button id="confirm-delete-btn" class="btn btn-danger" type="button">Delete Server</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Group Identity Modal -->
+  <div id="group-modal-backdrop" class="backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="group-modal-title">
+    <form id="group-form" class="modal modal-md">
+      <div class="modal-head">
+        <h2 id="group-modal-title" class="modal-title">Add Group</h2>
+        <button id="close-group-modal" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <div id="group-modal-error" class="alert alert-error hidden"></div>
+      <div class="field">
+        <label class="field-label" for="grp-name">Group Name</label>
+        <input id="grp-name" class="input" type="text" required maxlength="40" placeholder="e.g. Research, DevTools, Finance" />
+        <span id="grp-name-hint" class="field-hint hidden">The default "General" group cannot be renamed or deleted.</span>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="grp-desc">Group Description (optional)</label>
+          <span id="grp-desc-counter" class="char-counter">0 / 500</span>
+        </div>
+        <textarea id="grp-desc" class="textarea" rows="2" maxlength="500" placeholder="What servers belong in this group?"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label-row">
+          <label class="field-label" for="grp-ai-instruction">Group AI Instruction (optional)</label>
+          <span id="grp-ai-counter" class="char-counter">0 / 2000</span>
+        </div>
+        <textarea id="grp-ai-instruction" class="textarea" rows="4" maxlength="2000" placeholder="When, why, and how AI agents should use the MCP servers inside this group…"></textarea>
+      </div>
+      <div class="modal-footer modal-footer-split">
+        <button id="delete-group-btn" class="btn btn-ghost btn-delete hidden" type="button">Delete Group</button>
+        <div class="modal-footer-right">
+          <button id="cancel-group-modal" class="btn" type="button">Cancel</button>
+          <button id="save-group-btn" class="btn btn-primary" type="submit">Save Group</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Delete Group Confirmation Modal -->
+  <div id="delete-group-modal-backdrop" class="backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-group-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="delete-group-modal-title" class="modal-title">Delete Group</h2>
+      </div>
+      <p id="delete-group-confirm-text" style="margin: 0 0 16px; color: var(--text-secondary);"></p>
+      <div class="modal-footer">
+        <button id="cancel-delete-group-btn" class="btn" type="button">Cancel</button>
+        <button id="confirm-delete-group-btn" class="btn btn-danger" type="button">Delete Group</button>
       </div>
     </div>
   </div>
@@ -1860,19 +2439,29 @@ export function renderAdminPanelHtml(): string {
       // Synchronously apply theme on init
       applyTheme(getEffectiveTheme());
 
+      var PENCIL_ICON_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
+
       var state = {
         overview: null,
         servers: [],
         groups: [],
         selectedGroup: "",
+        activeView: "servers",
         authFilter: "",
         searchQuery: "",
         gatewayProtocol: "mcp",
         showSecretUrl: false,
         modalMode: "create",
         editingAlias: null,
+        editingShortId: null,
         modalAuthType: "none",
         deleteTargetAlias: null,
+        groupModalMode: "create",
+        editingGroupName: null,
+        deleteTargetGroup: null,
+        masterInstructionLoaded: false,
+        masterInstruction: "",
+        masterInstructionUpdatedAt: null,
         drawerTab: "tools",
         drawerAlias: null,
         r2Preview: null
@@ -1905,6 +2494,140 @@ export function renderAdminPanelHtml(): string {
         } else {
           box.textContent = message;
           box.classList.remove("hidden");
+        }
+      }
+
+      async function copyTextSafe(text) {
+        if (!text) return false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function updateCharCounter(inputId, counterId, maxLen) {
+        var input = el(inputId);
+        var counter = el(counterId);
+        if (!input || !counter) return;
+        var len = (input.value || "").length;
+        counter.textContent = len.toLocaleString() + " / " + maxLen.toLocaleString();
+        counter.classList.toggle("is-limit", len >= maxLen);
+      }
+
+      function formatUpdatedAt(ts) {
+        if (!ts) return "Never";
+        try {
+          var d = new Date(ts);
+          if (isNaN(d.getTime())) return String(ts);
+          return d.toLocaleString();
+        } catch (_) {
+          return String(ts);
+        }
+      }
+
+      function renderInstructionsBadge() {
+        var has = Boolean(
+          (state.overview && (state.overview.hasMasterInstruction || (state.overview.stats && state.overview.stats.hasMasterInstruction))) ||
+          (state.masterInstructionLoaded && state.masterInstruction && state.masterInstruction.trim().length > 0)
+        );
+        ["nav-instructions-badge", "instructions-status-badge", "mobile-instructions-badge"].forEach(function (id) {
+          var badge = el(id);
+          if (!badge) return;
+          badge.textContent = has ? "Active" : "Empty";
+          badge.classList.toggle("is-active", has);
+        });
+      }
+
+      function switchWorkspaceView(view) {
+        state.activeView = view === "instructions" ? "instructions" : "servers";
+        var isInstr = state.activeView === "instructions";
+        el("servers-workspace").classList.toggle("hidden", isInstr);
+        el("instructions-view").classList.toggle("hidden", !isInstr);
+        el("nav-instructions-btn").classList.toggle("active", isInstr);
+        var mobInstr = el("mobile-instructions-btn");
+        if (mobInstr) mobInstr.classList.toggle("btn-primary", isInstr);
+        if (isInstr) {
+          el("workspace-title").textContent = "Master AI Instructions";
+          if (!state.masterInstructionLoaded) {
+            void loadMasterInstructions(false);
+          }
+        } else {
+          el("workspace-title").textContent = state.selectedGroup
+            ? "Groups / " + state.selectedGroup
+            : "All MCPs";
+        }
+        renderGroupNavigation();
+      }
+
+      async function loadMasterInstructions(forceToast) {
+        setBanner("instructions-error", "");
+        var reloadBtn = el("reload-instructions-btn");
+        if (reloadBtn) reloadBtn.disabled = true;
+        try {
+          var res = await apiFetch("/api/admin/instructions");
+          state.masterInstructionLoaded = true;
+          state.masterInstruction = typeof res.masterInstruction === "string" ? res.masterInstruction : "";
+          state.masterInstructionUpdatedAt = res.updatedAt || null;
+          el("master-instruction-input").value = state.masterInstruction;
+          el("master-instruction-updated").textContent = "Last updated: " + formatUpdatedAt(state.masterInstructionUpdatedAt);
+          updateCharCounter("master-instruction-input", "master-instruction-counter", 10000);
+          if (state.overview) {
+            var has = state.masterInstruction.trim().length > 0;
+            state.overview.hasMasterInstruction = has;
+            if (state.overview.stats) state.overview.stats.hasMasterInstruction = has;
+          }
+          renderInstructionsBadge();
+          if (forceToast) showToast("Reloaded Master AI Instructions.");
+        } catch (err) {
+          setBanner("instructions-error", err.message);
+        } finally {
+          if (reloadBtn) reloadBtn.disabled = false;
+        }
+      }
+
+      async function saveMasterInstructions() {
+        setBanner("instructions-error", "");
+        var saveBtn = el("save-instructions-btn");
+        saveBtn.disabled = true;
+        var text = el("master-instruction-input").value || "";
+        try {
+          var res = await apiFetch("/api/admin/instructions", {
+            method: "PUT",
+            body: JSON.stringify({ masterInstruction: text })
+          });
+          state.masterInstructionLoaded = true;
+          state.masterInstruction = typeof res.masterInstruction === "string" ? res.masterInstruction : text;
+          state.masterInstructionUpdatedAt = res.updatedAt || new Date().toISOString();
+          el("master-instruction-input").value = state.masterInstruction;
+          el("master-instruction-updated").textContent = "Last updated: " + formatUpdatedAt(state.masterInstructionUpdatedAt);
+          updateCharCounter("master-instruction-input", "master-instruction-counter", 10000);
+          if (state.overview) {
+            var has = state.masterInstruction.trim().length > 0;
+            state.overview.hasMasterInstruction = has;
+            if (state.overview.stats) state.overview.stats.hasMasterInstruction = has;
+          }
+          renderInstructionsBadge();
+          showToast("Saved Master AI Instructions.");
+        } catch (err) {
+          setBanner("instructions-error", err.message);
+        } finally {
+          saveBtn.disabled = false;
         }
       }
 
@@ -1992,7 +2715,8 @@ export function renderAdminPanelHtml(): string {
         ]);
         state.overview = results[0];
         state.servers = results[1].servers || [];
-        state.groups = results[1].groups || [];
+        var overviewGroups = (state.overview && Array.isArray(state.overview.groups)) ? state.overview.groups : null;
+        state.groups = overviewGroups || results[1].groups || [];
         renderDashboard();
       }
 
@@ -2014,14 +2738,20 @@ export function renderAdminPanelHtml(): string {
           }
         }
 
-        el("workspace-title").textContent = state.selectedGroup
-          ? "Groups / " + state.selectedGroup
-          : "All MCPs";
+        if (state.activeView === "instructions") {
+          el("workspace-title").textContent = "Master AI Instructions";
+        } else {
+          el("workspace-title").textContent = state.selectedGroup
+            ? "Groups / " + state.selectedGroup
+            : "All MCPs";
+        }
 
+        renderInstructionsBadge();
         renderGatewayBar();
         renderGroupNavigation();
+        renderGroupContextBanner();
         renderServersList();
-        renderGroupDatalist();
+        renderGroupSelect(el("srv-group").value);
       }
 
       function getCurrentGatewayUrl() {
@@ -2055,32 +2785,65 @@ export function renderAdminPanelHtml(): string {
         el("gw-tab-sse").classList.toggle("active", state.gatewayProtocol === "sse");
       }
 
-      function createGroupButton(label, count, groupValue, mobile) {
+      function createGroupButton(label, count, groupValue, mobile, grpObj) {
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = mobile ? "seg-btn" : "group-btn";
-        if (state.selectedGroup === groupValue) btn.classList.add("active");
+        if (state.activeView === "servers" && state.selectedGroup === groupValue) {
+          btn.classList.add("active");
+        }
 
         if (mobile) {
           btn.textContent = label + " (" + count + ")";
         } else {
+          var nameWrap = document.createElement("span");
+          nameWrap.className = "group-name-wrap";
           var nameSpan = document.createElement("span");
           nameSpan.className = "group-name";
           nameSpan.textContent = label;
+          nameWrap.appendChild(nameSpan);
+          if (grpObj && (grpObj.description || grpObj.ai_instruction)) {
+            var metaDot = document.createElement("span");
+            metaDot.className = "group-meta-dot";
+            metaDot.title = "Has group description or AI instruction";
+            metaDot.setAttribute("aria-hidden", "true");
+            nameWrap.appendChild(metaDot);
+          }
           var countSpan = document.createElement("span");
           countSpan.className = "tabular";
           countSpan.textContent = String(count);
-          btn.appendChild(nameSpan);
+          btn.appendChild(nameWrap);
           btn.appendChild(countSpan);
         }
 
         btn.addEventListener("click", function () {
           state.selectedGroup = groupValue;
+          if (state.activeView !== "servers") {
+            switchWorkspaceView("servers");
+          }
           loadDashboard().catch(function (err) {
             setBanner("dashboard-error", err.message);
           });
         });
-        return btn;
+
+        if (mobile || !grpObj) return btn;
+
+        var row = document.createElement("div");
+        row.className = "group-item-row";
+        row.appendChild(btn);
+
+        var editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "group-edit-btn";
+        editBtn.setAttribute("aria-label", "Edit group " + grpObj.name);
+        editBtn.title = "Edit group identity & AI instruction";
+        editBtn.innerHTML = PENCIL_ICON_SVG;
+        editBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          openGroupModal("edit", grpObj);
+        });
+        row.appendChild(editBtn);
+        return row;
       }
 
       function renderGroupNavigation() {
@@ -2090,26 +2853,105 @@ export function renderAdminPanelHtml(): string {
         side.textContent = "";
         mob.textContent = "";
 
-        side.appendChild(createGroupButton("All MCPs", total, "", false));
-        mob.appendChild(createGroupButton("All", total, "", true));
+        side.appendChild(createGroupButton("All MCPs", total, "", false, null));
+        mob.appendChild(createGroupButton("All", total, "", true, null));
 
         state.groups.forEach(function (grp) {
-          side.appendChild(createGroupButton(grp.name, grp.count, grp.name, false));
-          mob.appendChild(createGroupButton(grp.name, grp.count, grp.name, true));
+          side.appendChild(createGroupButton(grp.name, grp.count, grp.name, false, grp));
+          mob.appendChild(createGroupButton(grp.name, grp.count, grp.name, true, grp));
         });
       }
 
-      function renderGroupDatalist() {
-        var dl = el("group-suggestions");
-        dl.textContent = "";
-        var seen = {};
-        ["General", "DevTools", "Productivity"].concat(state.groups.map(function (g) { return g.name; })).forEach(function (name) {
+      function renderGroupContextBanner() {
+        var banner = el("group-context-banner");
+        if (!banner) return;
+        banner.textContent = "";
+        if (!state.selectedGroup) {
+          banner.classList.add("hidden");
+          return;
+        }
+        var grp = state.groups.find(function (g) { return g.name === state.selectedGroup; });
+        if (!grp) {
+          banner.classList.add("hidden");
+          return;
+        }
+
+        var hasContext = Boolean(
+          (grp.description && grp.description.trim()) ||
+          (grp.ai_instruction && grp.ai_instruction.trim())
+        );
+
+        banner.classList.remove("hidden");
+        banner.classList.toggle("is-empty", !hasContext);
+
+        var main = document.createElement("div");
+        main.className = "group-context-main";
+
+        var head = document.createElement("div");
+        head.className = "group-context-head";
+        var title = document.createElement("span");
+        title.className = "group-context-title";
+        title.textContent = grp.name;
+        head.appendChild(title);
+        if (grp.ai_instruction && grp.ai_instruction.trim()) {
+          var aiBadge = document.createElement("span");
+          aiBadge.className = "ai-badge";
+          aiBadge.textContent = "AI";
+          aiBadge.title = "Group AI instruction active";
+          head.appendChild(aiBadge);
+        }
+        if (!hasContext) {
+          var hint = document.createElement("span");
+          hint.className = "field-hint";
+          hint.textContent = "No group description or AI instruction yet.";
+          head.appendChild(hint);
+        }
+        main.appendChild(head);
+
+        if (grp.description && grp.description.trim()) {
+          var desc = document.createElement("div");
+          desc.className = "group-context-desc";
+          desc.textContent = grp.description;
+          main.appendChild(desc);
+        }
+
+        if (grp.ai_instruction && grp.ai_instruction.trim()) {
+          var aiPre = document.createElement("div");
+          aiPre.className = "group-context-ai";
+          aiPre.textContent = grp.ai_instruction;
+          main.appendChild(aiPre);
+        }
+
+        var editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "btn btn-sm";
+        editBtn.textContent = hasContext ? "Edit Group" : "Add Group Context";
+        editBtn.addEventListener("click", function () {
+          openGroupModal("edit", grp);
+        });
+
+        banner.appendChild(main);
+        banner.appendChild(editBtn);
+      }
+
+      function renderGroupSelect(selectedValue) {
+        var sel = el("srv-group");
+        if (!sel) return;
+        var current = (typeof selectedValue === "string" ? selectedValue : sel.value || "").trim() || "General";
+        sel.textContent = "";
+        var seen = Object.create(null);
+        var list = ["General"].concat(state.groups.map(function (g) { return g.name; }));
+        if (current) list.push(current);
+        list.forEach(function (rawName) {
+          var name = (rawName || "").trim();
           if (!name || seen[name]) return;
           seen[name] = true;
           var opt = document.createElement("option");
           opt.value = name;
-          dl.appendChild(opt);
+          opt.textContent = name;
+          sel.appendChild(opt);
         });
+        sel.value = current;
       }
 
       function getAuthStatusMeta(srv) {
@@ -2179,13 +3021,43 @@ export function renderAdminPanelHtml(): string {
 
           var colPrimary = document.createElement("div");
           colPrimary.className = "srv-primary";
+          var aliasRow = document.createElement("div");
+          aliasRow.className = "srv-alias-row";
           var aliasEl = document.createElement("div");
           aliasEl.className = "srv-alias";
           aliasEl.textContent = srv.alias;
+          aliasRow.appendChild(aliasEl);
+          if (srv.short_id) {
+            var sidBtn = document.createElement("button");
+            sidBtn.type = "button";
+            sidBtn.className = "short-id-badge";
+            sidBtn.textContent = srv.short_id;
+            sidBtn.title = "Click to copy unique 5-char ID (" + srv.short_id + ")";
+            sidBtn.setAttribute("aria-label", "Copy short ID " + srv.short_id + " for " + srv.alias);
+            sidBtn.addEventListener("click", async function (ev) {
+              ev.stopPropagation();
+              var copied = await copyTextSafe(srv.short_id);
+              if (copied) {
+                sidBtn.classList.add("is-copied");
+                setTimeout(function () { sidBtn.classList.remove("is-copied"); }, 1200);
+                showToast("Copied ID " + srv.short_id + ".");
+              } else {
+                showToast("Could not copy ID.", true);
+              }
+            });
+            aliasRow.appendChild(sidBtn);
+          }
+          if (srv.ai_instruction && srv.ai_instruction.trim()) {
+            var aiTag = document.createElement("span");
+            aiTag.className = "ai-badge";
+            aiTag.textContent = "AI";
+            aiTag.title = "AI instruction configured: " + srv.ai_instruction.slice(0, 120);
+            aliasRow.appendChild(aiTag);
+          }
           var urlEl = document.createElement("div");
           urlEl.className = "srv-url";
           urlEl.textContent = srv.url;
-          colPrimary.appendChild(aliasEl);
+          colPrimary.appendChild(aliasRow);
           colPrimary.appendChild(urlEl);
           if (srv.description) {
             var descEl = document.createElement("div");
@@ -2354,18 +3226,33 @@ export function renderAdminPanelHtml(): string {
       function openServerModal(mode, srv) {
         state.modalMode = mode;
         state.editingAlias = srv ? srv.alias : null;
+        state.editingShortId = (srv && srv.short_id) ? srv.short_id : null;
         setBanner("modal-error", "");
 
         var callbackUrl = (state.overview && state.overview.gateway && state.overview.gateway.oauthCallbackUrl) || (window.location.origin + "/api/oauth/callback");
         el("oauth-callback-display").value = callbackUrl;
 
+        var sidPill = el("srv-short-id-pill");
+        if (sidPill) {
+          if (mode === "edit" && state.editingShortId) {
+            sidPill.textContent = "ID: " + state.editingShortId;
+            sidPill.setAttribute("aria-label", "Copy unique server ID " + state.editingShortId);
+            sidPill.classList.remove("hidden");
+          } else {
+            sidPill.textContent = "";
+            sidPill.classList.add("hidden");
+          }
+        }
+
         if (mode === "edit" && srv) {
           el("server-modal-title").textContent = "Edit MCP Server — " + srv.alias;
           el("srv-alias").value = srv.alias;
-          el("srv-group").value = srv.group_name || "General";
+          var editGroup = srv.group_name || "General";
+          renderGroupSelect(editGroup);
           el("srv-url").value = srv.url;
           el("srv-transport").value = srv.transport_type || "auto";
           el("srv-desc").value = srv.description || "";
+          el("srv-ai-instruction").value = srv.ai_instruction || "";
           el("srv-auth-header").value = "";
           el("bearer-edit-hint").classList.remove("hidden");
           el("oauth-grant").value = "authorization_code";
@@ -2379,10 +3266,12 @@ export function renderAdminPanelHtml(): string {
         } else {
           el("server-modal-title").textContent = "Add MCP Server";
           el("srv-alias").value = "";
-          el("srv-group").value = state.selectedGroup || "General";
+          var initialGroup = state.selectedGroup || "General";
+          renderGroupSelect(initialGroup);
           el("srv-url").value = "";
           el("srv-transport").value = "auto";
           el("srv-desc").value = "";
+          el("srv-ai-instruction").value = "";
           el("srv-auth-header").value = "";
           el("bearer-edit-hint").classList.add("hidden");
           el("oauth-grant").value = "authorization_code";
@@ -2395,6 +3284,8 @@ export function renderAdminPanelHtml(): string {
           setModalAuthMode("none");
         }
 
+        updateCharCounter("srv-desc", "srv-desc-counter", 500);
+        updateCharCounter("srv-ai-instruction", "srv-ai-counter", 2000);
         el("server-modal-backdrop").classList.remove("hidden");
         el("srv-alias").focus();
       }
@@ -2412,6 +3303,47 @@ export function renderAdminPanelHtml(): string {
       function closeDeleteModal() {
         state.deleteTargetAlias = null;
         el("delete-modal-backdrop").classList.add("hidden");
+      }
+
+      function openGroupModal(mode, grp) {
+        state.groupModalMode = mode === "edit" ? "edit" : "create";
+        state.editingGroupName = grp ? grp.name : null;
+        setBanner("group-modal-error", "");
+
+        var isEdit = state.groupModalMode === "edit" && grp;
+        var isGeneral = isEdit && grp.name === "General";
+        el("group-modal-title").textContent = isEdit ? ("Edit Group — " + grp.name) : "Add Group";
+        el("grp-name").value = isEdit ? grp.name : "";
+        el("grp-name").disabled = Boolean(isGeneral);
+        el("grp-name-hint").classList.toggle("hidden", !isGeneral);
+        el("grp-desc").value = isEdit ? (grp.description || "") : "";
+        el("grp-ai-instruction").value = isEdit ? (grp.ai_instruction || "") : "";
+        el("delete-group-btn").classList.toggle("hidden", !isEdit || Boolean(isGeneral));
+
+        updateCharCounter("grp-desc", "grp-desc-counter", 500);
+        updateCharCounter("grp-ai-instruction", "grp-ai-counter", 2000);
+        el("group-modal-backdrop").classList.remove("hidden");
+        if (isGeneral) {
+          el("grp-desc").focus();
+        } else {
+          el("grp-name").focus();
+        }
+      }
+
+      function closeGroupModal() {
+        el("group-modal-backdrop").classList.add("hidden");
+      }
+
+      function openDeleteGroupModal(name) {
+        state.deleteTargetGroup = name;
+        el("delete-group-confirm-text").textContent =
+          "Delete group '" + name + "'? Any MCP servers inside this group will be safely moved to 'General'.";
+        el("delete-group-modal-backdrop").classList.remove("hidden");
+      }
+
+      function closeDeleteGroupModal() {
+        state.deleteTargetGroup = null;
+        el("delete-group-modal-backdrop").classList.add("hidden");
       }
 
       function openInspectorDrawer(tab, alias) {
@@ -2455,7 +3387,22 @@ export function renderAdminPanelHtml(): string {
 
         state.drawerAlias = srv.alias;
         el("drawer-title").textContent = srv.alias + " — Tools (" + srv.tools.length + ")";
-        el("drawer-subtitle").textContent = srv.group_name + " · " + srv.transport_type;
+        el("drawer-subtitle").textContent =
+          (srv.short_id ? ("ID: " + srv.short_id + " · ") : "") + srv.group_name + " · " + srv.transport_type;
+
+        if (srv.ai_instruction && srv.ai_instruction.trim()) {
+          var aiBox = document.createElement("div");
+          aiBox.className = "drawer-ai-box";
+          var aiLabel = document.createElement("div");
+          aiLabel.className = "drawer-ai-label";
+          aiLabel.textContent = "AI Instruction";
+          var aiText = document.createElement("div");
+          aiText.className = "drawer-ai-text";
+          aiText.textContent = srv.ai_instruction;
+          aiBox.appendChild(aiLabel);
+          aiBox.appendChild(aiText);
+          pane.appendChild(aiBox);
+        }
 
         if (!srv.tools.length) {
           var emptyP = document.createElement("p");
@@ -2854,6 +3801,120 @@ export function renderAdminPanelHtml(): string {
       el("add-mcp-btn").addEventListener("click", function () { openServerModal("create"); });
       el("close-server-modal").addEventListener("click", closeServerModal);
       el("cancel-server-modal").addEventListener("click", closeServerModal);
+      el("srv-short-id-pill").addEventListener("click", async function () {
+        if (!state.editingShortId) return;
+        var ok = await copyTextSafe(state.editingShortId);
+        showToast(ok ? ("Copied ID " + state.editingShortId + ".") : "Could not copy ID.", !ok);
+      });
+
+      el("srv-desc").addEventListener("input", function () { updateCharCounter("srv-desc", "srv-desc-counter", 500); });
+      el("srv-ai-instruction").addEventListener("input", function () { updateCharCounter("srv-ai-instruction", "srv-ai-counter", 2000); });
+      el("grp-desc").addEventListener("input", function () { updateCharCounter("grp-desc", "grp-desc-counter", 500); });
+      el("grp-ai-instruction").addEventListener("input", function () { updateCharCounter("grp-ai-instruction", "grp-ai-counter", 2000); });
+      el("master-instruction-input").addEventListener("input", function () { updateCharCounter("master-instruction-input", "master-instruction-counter", 10000); });
+
+      el("add-group-btn").addEventListener("click", function () { openGroupModal("create"); });
+      el("mobile-add-group-btn").addEventListener("click", function () { openGroupModal("create"); });
+      el("close-group-modal").addEventListener("click", closeGroupModal);
+      el("cancel-group-modal").addEventListener("click", closeGroupModal);
+      el("delete-group-btn").addEventListener("click", function () {
+        if (!state.editingGroupName || state.editingGroupName === "General") return;
+        var name = state.editingGroupName;
+        closeGroupModal();
+        openDeleteGroupModal(name);
+      });
+
+      el("nav-instructions-btn").addEventListener("click", function () {
+        switchWorkspaceView("instructions");
+      });
+      el("mobile-instructions-btn").addEventListener("click", function () {
+        switchWorkspaceView("instructions");
+      });
+      el("instructions-back-btn").addEventListener("click", function () {
+        switchWorkspaceView("servers");
+      });
+      el("reload-instructions-btn").addEventListener("click", function () {
+        void loadMasterInstructions(true);
+      });
+      el("save-instructions-btn").addEventListener("click", function () {
+        void saveMasterInstructions();
+      });
+
+      el("group-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        setBanner("group-modal-error", "");
+        var saveBtn = el("save-group-btn");
+        saveBtn.disabled = true;
+
+        var nameVal = el("grp-name").value.trim();
+        var descVal = el("grp-desc").value.trim();
+        var aiVal = el("grp-ai-instruction").value.trim();
+
+        try {
+          if (state.groupModalMode === "create") {
+            if (!nameVal) throw new Error("Group name is required.");
+            await apiFetch("/api/admin/groups", {
+              method: "POST",
+              body: JSON.stringify({
+                name: nameVal,
+                description: descVal,
+                aiInstruction: aiVal
+              })
+            });
+            closeGroupModal();
+            await loadDashboard();
+            showToast("Created group '" + nameVal + "'.");
+          } else {
+            var target = state.editingGroupName;
+            if (!target) throw new Error("Missing group name.");
+            var body = {
+              description: descVal,
+              aiInstruction: aiVal
+            };
+            if (target !== "General" && nameVal && nameVal !== target) {
+              body.newName = nameVal;
+            }
+            await apiFetch("/api/admin/groups/" + encodeURIComponent(target), {
+              method: "PATCH",
+              body: JSON.stringify(body)
+            });
+            if (state.selectedGroup === target && body.newName) {
+              state.selectedGroup = body.newName;
+            }
+            closeGroupModal();
+            await loadDashboard();
+            showToast("Updated group '" + (body.newName || target) + "'.");
+          }
+        } catch (err) {
+          setBanner("group-modal-error", err.message);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      });
+
+      el("cancel-delete-group-btn").addEventListener("click", closeDeleteGroupModal);
+      el("confirm-delete-group-btn").addEventListener("click", async function () {
+        if (!state.deleteTargetGroup) return;
+        var target = state.deleteTargetGroup;
+        el("confirm-delete-group-btn").disabled = true;
+        try {
+          var res = await apiFetch("/api/admin/groups/" + encodeURIComponent(target), { method: "DELETE" });
+          if (state.selectedGroup === target) {
+            state.selectedGroup = "";
+          }
+          closeDeleteGroupModal();
+          await loadDashboard();
+          var moved = res && typeof res.reassignedCount === "number" ? res.reassignedCount : 0;
+          showToast(moved > 0
+            ? ("Deleted group '" + target + "' (" + moved + " moved to General).")
+            : ("Deleted group '" + target + "'."));
+        } catch (err) {
+          closeDeleteGroupModal();
+          showToast(err.message, true);
+        } finally {
+          el("confirm-delete-group-btn").disabled = false;
+        }
+      });
 
       ["none", "bearer", "oauth2"].forEach(function (m) {
         el("auth-tab-" + m).addEventListener("click", function () { setModalAuthMode(m); });
@@ -2871,6 +3932,7 @@ export function renderAdminPanelHtml(): string {
         var urlVal = el("srv-url").value.trim();
         var transportVal = el("srv-transport").value;
         var descVal = el("srv-desc").value.trim();
+        var aiInstrVal = el("srv-ai-instruction").value.trim();
         var testConn = el("srv-test-conn").checked;
 
         try {
@@ -2879,6 +3941,7 @@ export function renderAdminPanelHtml(): string {
             url: urlVal,
             transport: transportVal,
             description: descVal,
+            aiInstruction: aiInstrVal,
             authType: state.modalAuthType
           };
 
@@ -2977,6 +4040,12 @@ export function renderAdminPanelHtml(): string {
       el("delete-modal-backdrop").addEventListener("click", function (ev) {
         if (ev.target === el("delete-modal-backdrop")) closeDeleteModal();
       });
+      el("group-modal-backdrop").addEventListener("click", function (ev) {
+        if (ev.target === el("group-modal-backdrop")) closeGroupModal();
+      });
+      el("delete-group-modal-backdrop").addEventListener("click", function (ev) {
+        if (ev.target === el("delete-group-modal-backdrop")) closeDeleteGroupModal();
+      });
       el("drawer-backdrop").addEventListener("click", function (ev) {
         if (ev.target === el("drawer-backdrop")) closeInspectorDrawer();
       });
@@ -2984,11 +4053,15 @@ export function renderAdminPanelHtml(): string {
         if (ev.key === "Escape" || ev.key === "Esc") {
           var serverOpen = !el("server-modal-backdrop").classList.contains("hidden");
           var deleteOpen = !el("delete-modal-backdrop").classList.contains("hidden");
+          var groupOpen = !el("group-modal-backdrop").classList.contains("hidden");
+          var deleteGroupOpen = !el("delete-group-modal-backdrop").classList.contains("hidden");
           var drawerOpen = !el("drawer-backdrop").classList.contains("hidden");
-          if (serverOpen || deleteOpen || drawerOpen) {
+          if (serverOpen || deleteOpen || groupOpen || deleteGroupOpen || drawerOpen) {
             ev.preventDefault();
             closeServerModal();
             closeDeleteModal();
+            closeGroupModal();
+            closeDeleteGroupModal();
             closeInspectorDrawer();
           }
         }

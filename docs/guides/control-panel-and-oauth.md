@@ -28,13 +28,23 @@ The `mcp-nexus` Control Panel lets you personally organize MCP servers by group,
   - **Cached Tools:** Total synced MCP tool schemas ready for invocation.
   - **OAuth Security:** Real-time count of encrypted OAuth 2.0 connections with an `Encrypted` badge.
 - **Dual-Theme Design System:** Switch between Light and Dark themes anytime using the Sun/Moon toggle button in the topbar, sidebar, or login screen. Theme preference is persisted in `localStorage` and automatically syncs with system `prefers-color-scheme`.
-- **Groups Sidebar & Mobile Strip:** Assign any server a group name (`General` by default, up to 40 chars). Click a group in the sidebar (or mobile tab bar) to filter the table, or combine with search (`alias`, `group`, `description`, `url`, tool names) and auth-mode tabs (`All`, `No Auth`, `Bearer`, `OAuth 2.0`).
+- **Groups Sidebar, Group Identity Modal & Mobile Strip:**
+  - Click **+ Add** (desktop sidebar) or **+ Add Group** (mobile) to open the **Group Identity** modal with `Group Name` (`1–40` chars), `Group Description` (`0–500` chars), and `Group AI Instruction` (`0–2,000` chars).
+  - Click any group in the sidebar (or mobile chip strip) to filter the table and view the **Group Context Banner** showing its description, AI instruction, and quick **Edit** action.
+  - The default `General` group is protected: renaming or deleting it is disabled in the UI and rejected by the API (`400`). Deleting any other group opens an **in-page confirmation modal** and safely reassigns its servers to `General`.
+  - Search matches `alias`, `short_id`, `group`, `description`, `ai_instruction`, `url`, and tool names, and combines with auth-mode tabs (`All`, `No Auth`, `Bearer`, `OAuth 2.0`).
+- **Master AI Instructions Page (`AI Instructions`):**
+  - Open **AI Instructions** in the sidebar (or mobile header) to edit the gateway-wide entry prompt (`<= 10,000` chars with live counter and `Last updated` timestamp) saved via `PUT /api/admin/instructions`.
+  - Both desktop sidebar and mobile header show synced `Active` / `Empty` status badges.
 
 ---
 
 ## 3. Adding Servers Across All 3 Auth Modes
 
 Click **+ Add MCP** and fill out the clean 3-section dialog (`General Configuration`, `Remote Endpoint & Transport`, and `Authentication & Security`):
+
+- When editing an existing server, its immutable 5-character **`short_id`** pill appears in the modal header with 1-click copy.
+- **General Configuration** includes a **Group** dropdown (`<select>`) listing `General` plus every added group, along with full-width **Description (optional)** (`<= 500` chars) and **AI Instruction (optional)** (`<= 2,000` chars) fields with live character counters so every server's purpose and usage rules stay clear for both humans and AI agents.
 
 1. **No Auth (`none`):** For open/public remote MCP endpoints. Optionally check **Test connection & sync tools on save** to probe transport and cache tools immediately.
 2. **Bearer / Header (`bearer`):** Enter your `Authorization` header (for example `Bearer sk-...` or `Basic ...`). The credential is encrypted with AES-256-GCM before saving; when editing later, leaving the field blank keeps the existing encrypted credential intact.
@@ -46,7 +56,7 @@ Click **+ Add MCP** and fill out the clean 3-section dialog (`General Configurat
 
 ## 4. Server Data Grid, Badges & Action Hierarchy
 
-- **Rebalanced Columns:** Displays Alias/URL, Group tag, Authentication chip, Transport badge, and structured Action buttons.
+- **Rebalanced Columns:** Displays clickable 5-char **`short_id`** copy badge + Alias/URL + `AI` indicator pill (when `ai_instruction` is set), Group tag, Authentication chip, Transport badge, and structured Action buttons.
 - **Semantic Status Chips:**
   - `Bearer Active` (soft emerald dot + border) / `Bearer Missing` (soft amber warning).
   - `OAuth Connected` (soft emerald dot) / `OAuth Pending` (soft amber warning) / `OAuth Expired` (soft red danger).
@@ -61,7 +71,7 @@ Click **+ Add MCP** and fill out the clean 3-section dialog (`General Configurat
 
 ## 5. Tools, Execution Logs & Enterprise Drawer Inspector
 
-- **1-Click "Copy Schema":** Click **Tools** on any server row to open the slide-over drawer; each tool features its name, description, formatted JSON `inputSchema` with word wrapping, and an instant **"Copy Schema"** button with animated checkmark feedback.
+- **1-Click "Copy Schema" & AI Context Box:** Click **Tools** on any server row to open the slide-over drawer; the header displays the server's `short_id` and any configured AI instruction context, while each tool features its name, description, formatted JSON `inputSchema` with word wrapping, and an instant **"Copy Schema"** button with animated checkmark feedback.
 - **Activity & R2 Logs:** Click **Activity & R2 Logs** (or **Logs** on mobile) to review recent `call_tool` runs, subtle `[agent: <name>]` caller badges, latency (`ms`), sanitized error messages, and semantic status chips.
 - **1-Click "Copy Payload":** Click **Inspect R2 Output** to inspect `> 15,000`-char payloads paginated in `4,000`-character chunks, complete with a 1-click **"Copy Payload"** action button.
 - **Mobile Ergonomics & Accessibility:**

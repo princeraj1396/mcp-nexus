@@ -2,7 +2,7 @@
 
 - **Baseline ID:** `BASELINE-09`
 - **Freeze Timestamp:** `2026-12-18`
-- **Status:** **ACTIVE CANONICAL BASELINE (Supersedes `BASELINE-08`)**
+- **Status:** *(Superseded by `BASELINE-10` — `notes/BASELINE/10_AI_IDENTITY_PRE_UPGRADE_BASELINE_FREEZE.md`)*
 - **Included Checkpoints:** `BASELINE-00` through `BASELINE-08` + Complete `UIP-Phase-01` through `UIP-Phase-05` (Dual-Theme Design System, Redesigned Gateway Hub, KPI Metric Cards, Server Data Grid & Badges, Modal & Drawer Ergonomics, Mobile Touch Targets & Accessibility)
 
 ---
