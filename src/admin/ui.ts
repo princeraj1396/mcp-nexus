@@ -15,27 +15,99 @@ export function renderAdminPanelHtml(): string {
       --bg: #f8fafc;
       --surface: #ffffff;
       --surface-subtle: #f1f5f9;
+      --surface-elevated: #ffffff;
       --border: #e2e8f0;
       --border-strong: #cbd5e1;
       --text: #0f172a;
       --text-secondary: #475569;
       --text-muted: #64748b;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --accent-tint: #eff6ff;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-tint: #f0f9ff;
+      --accent-text: #ffffff;
       --success: #15803d;
+      --success-tint: #f0fdf4;
       --warn: #b45309;
+      --warn-tint: #fffbeb;
       --danger: #b91c1c;
       --danger-hover: #991b1b;
       --danger-tint: #fef2f2;
-      --radius: 10px;
-      --radius-sm: 7px;
-      --font-sans: 'Plus Jakarta Sans', 'Manrope', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --radius: 8px;
+      --radius-sm: 6px;
+      --radius-xs: 4px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
+      --backdrop: rgba(15, 23, 42, 0.5);
+      --font-sans: 'Plus Jakarta Sans', 'Manrope', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --bg: #090d16;
+      --surface: #0f172a;
+      --surface-subtle: #17223b;
+      --surface-elevated: #1e293b;
+      --border: #26334d;
+      --border-strong: #3b4e76;
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-tint: rgba(56, 189, 248, 0.12);
+      --accent-text: #090d16;
+      --success: #34d399;
+      --success-tint: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24;
+      --warn-tint: rgba(251, 191, 36, 0.12);
+      --danger: #f87171;
+      --danger-hover: #ef4444;
+      --danger-tint: rgba(248, 113, 113, 0.12);
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+      --backdrop: rgba(0, 0, 0, 0.7);
+      --color-scheme: dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #090d16;
+        --surface: #0f172a;
+        --surface-subtle: #17223b;
+        --surface-elevated: #1e293b;
+        --border: #26334d;
+        --border-strong: #3b4e76;
+        --text: #f8fafc;
+        --text-secondary: #94a3b8;
+        --text-muted: #64748b;
+        --accent: #38bdf8;
+        --accent-hover: #7dd3fc;
+        --accent-tint: rgba(56, 189, 248, 0.12);
+        --accent-text: #090d16;
+        --success: #34d399;
+        --success-tint: rgba(52, 211, 153, 0.12);
+        --warn: #fbbf24;
+        --warn-tint: rgba(251, 191, 36, 0.12);
+        --danger: #f87171;
+        --danger-hover: #ef4444;
+        --danger-tint: rgba(248, 113, 113, 0.12);
+        --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+        --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6), 0 4px 6px -4px rgba(0, 0, 0, 0.5);
+        --backdrop: rgba(0, 0, 0, 0.7);
+        --color-scheme: dark;
+      }
     }
 
     *, *::before, *::after {
       box-sizing: border-box;
+    }
+
+    html {
+      color-scheme: var(--color-scheme);
     }
 
     html, body {
@@ -44,9 +116,13 @@ export function renderAdminPanelHtml(): string {
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.5;
+      font-size: 13px;
+      line-height: 1.45;
       -webkit-font-smoothing: antialiased;
+    }
+
+    body, .app-shell, .sidebar, .topbar, .workspace, .auth-card, .modal, .drawer, .gateway-bar, .server-card, .btn, .input, .select, .segmented {
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
     }
 
     button, input, select, textarea {
@@ -62,9 +138,14 @@ export function renderAdminPanelHtml(): string {
     input:focus-visible,
     select:focus-visible,
     textarea:focus-visible,
-    a:focus-visible {
+    a:focus-visible,
+    .btn:focus-visible,
+    .seg-btn:focus-visible,
+    .group-btn:focus-visible,
+    .theme-toggle:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
+      box-shadow: 0 0 0 3px var(--accent-subtle);
     }
 
     .tabular {
@@ -85,14 +166,14 @@ export function renderAdminPanelHtml(): string {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-height: 38px;
-      padding: 0 14px;
+      gap: 5px;
+      min-height: 32px;
+      padding: 0 11px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
       white-space: nowrap;
       flex-shrink: 0;
@@ -112,7 +193,7 @@ export function renderAdminPanelHtml(): string {
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #ffffff;
+      color: var(--accent-text);
     }
 
     .btn-primary:hover:not(:disabled) {
@@ -135,9 +216,9 @@ export function renderAdminPanelHtml(): string {
       background: transparent;
       border-color: transparent;
       color: var(--text-secondary);
-      padding: 0 10px;
-      min-height: 34px;
-      font-size: 12.5px;
+      padding: 0 8px;
+      min-height: 28px;
+      font-size: 12px;
     }
 
     .btn-ghost:hover:not(:disabled) {
@@ -146,73 +227,73 @@ export function renderAdminPanelHtml(): string {
     }
 
     .btn-sm {
-      min-height: 32px;
-      padding: 0 11px;
-      font-size: 12.5px;
+      min-height: 26px;
+      padding: 0 8px;
+      font-size: 11.5px;
     }
 
     /* Form Controls */
     .field {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 14px;
+      gap: 4px;
+      margin-bottom: 10px;
     }
 
     .field-label {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--text);
     }
 
     .field-hint {
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-muted);
     }
 
     .input, .select, .textarea {
       width: 100%;
-      min-height: 40px;
-      padding: 8px 12px;
+      min-height: 32px;
+      padding: 5px 9px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border-strong);
       background: var(--surface);
       color: var(--text);
-      font-size: 13.5px;
+      font-size: 12.5px;
     }
 
     .textarea {
-      min-height: 72px;
+      min-height: 58px;
       resize: vertical;
     }
 
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
     }
 
     /* Banners */
     .alert {
-      padding: 10px 14px;
+      padding: 8px 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--surface);
-      font-size: 13px;
-      line-height: 1.45;
-      margin-bottom: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+      margin-bottom: 10px;
     }
 
     .alert-error {
-      border-color: #fecaca;
+      border-color: var(--danger);
       background: var(--danger-tint);
       color: var(--danger);
     }
 
     .alert-info {
-      border-color: #bfdbfe;
+      border-color: var(--accent);
       background: var(--accent-tint);
-      color: #1e40af;
+      color: var(--text);
     }
 
     /* Auth Gate Layout */
@@ -225,55 +306,104 @@ export function renderAdminPanelHtml(): string {
 
     .auth-card {
       width: 100%;
-      max-width: 410px;
+      max-width: 360px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 28px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 24px 22px;
+    }
+
+    .auth-brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
     }
 
     .auth-brand {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      margin: 0 0 4px;
+      margin: 0;
     }
 
     .auth-subtitle {
-      margin: 0 0 22px;
-      font-size: 13.5px;
+      margin: 0 0 16px;
+      font-size: 12.5px;
       color: var(--text-secondary);
+    }
+
+    .auth-topbar {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+    }
+
+    body:has(#dashboard-view:not(.hidden)) .auth-topbar {
+      display: none !important;
+    }
+
+    .brand-icon {
+      color: var(--accent);
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin-pulse {
+      0% { transform: scale(0.96); opacity: 0.8; }
+      50% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(0.96); opacity: 0.8; }
+    }
+    .spin-pulse {
+      animation: spin-pulse 2s ease-in-out infinite;
+    }
+
+    .theme-toggle {
+      gap: 6px;
+    }
+
+    .theme-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 0;
     }
 
     /* Dashboard Shell */
     .app-shell {
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 244px minmax(0, 1fr);
+      grid-template-columns: 210px minmax(0, 1fr);
     }
 
     .sidebar {
       background: var(--surface);
       border-right: 1px solid var(--border);
-      padding: 18px 14px;
+      padding: 12px 10px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 20px;
+      gap: 12px;
     }
 
     .sidebar-brand {
-      padding: 4px 10px 14px;
+      padding: 2px 6px 10px;
       border-bottom: 1px solid var(--border);
-      font-size: 17px;
+      font-size: 14.5px;
       font-weight: 700;
       letter-spacing: -0.02em;
       white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .nav-section-title {
-      padding: 14px 10px 6px;
-      font-size: 11.5px;
+      padding: 8px 6px 4px;
+      font-size: 11px;
       font-weight: 600;
       color: var(--text-muted);
     }
@@ -281,21 +411,21 @@ export function renderAdminPanelHtml(): string {
     .group-nav {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
 
     .group-btn {
       width: 100%;
-      min-height: 36px;
-      padding: 0 10px;
+      min-height: 28px;
+      padding: 0 8px;
       border-radius: var(--radius-sm);
       border: 1px solid transparent;
       background: transparent;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 13.5px;
+      gap: 6px;
+      font-size: 12px;
       font-weight: 500;
       color: var(--text-secondary);
       text-align: left;
@@ -321,10 +451,10 @@ export function renderAdminPanelHtml(): string {
 
     .sidebar-footer {
       border-top: 1px solid var(--border);
-      padding-top: 14px;
+      padding-top: 10px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .main-column {
@@ -334,26 +464,26 @@ export function renderAdminPanelHtml(): string {
     }
 
     .topbar {
-      min-height: 60px;
+      min-height: 46px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 10px 24px;
+      padding: 6px 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
     }
 
     .topbar-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
     }
 
     .breadcrumb {
       margin: 0;
-      font-size: 16px;
+      font-size: 13.5px;
       font-weight: 700;
       letter-spacing: -0.01em;
       white-space: nowrap;
@@ -364,50 +494,75 @@ export function renderAdminPanelHtml(): string {
     .topbar-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
     .workspace {
-      padding: 20px 24px 36px;
+      padding: 12px 16px 24px;
       max-width: 1240px;
       width: 100%;
     }
 
-    /* Gateway Connection Strip */
-    .gateway-bar {
+    /* Master Gateway Hub */
+    .gateway-bar.gateway-hub {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .gateway-hub-header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
     }
 
-    .gateway-info {
+    .gateway-title-wrap {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
-      min-width: 0;
-      flex: 1;
+      gap: 8px;
     }
 
     .gateway-label {
       font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.01em;
+    }
+
+    .gw-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
       font-weight: 600;
-      color: var(--text-secondary);
-      white-space: nowrap;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--success-tint);
+      color: var(--success);
+      border: 1px solid rgba(21, 128, 61, 0.2);
+    }
+
+    .status-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.25);
     }
 
     .segmented {
       display: inline-flex;
       align-items: center;
-      padding: 3px;
+      padding: 2px;
       border-radius: var(--radius-sm);
       background: var(--surface-subtle);
       border: 1px solid var(--border);
@@ -415,13 +570,13 @@ export function renderAdminPanelHtml(): string {
     }
 
     .seg-btn {
-      min-height: 28px;
-      padding: 0 10px;
+      min-height: 24px;
+      padding: 0 8px;
       border: none;
-      border-radius: 5px;
+      border-radius: 4px;
       background: transparent;
       color: var(--text-secondary);
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 600;
       white-space: nowrap;
     }
@@ -432,41 +587,154 @@ export function renderAdminPanelHtml(): string {
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
 
+    .gateway-url-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
     .gateway-url-box {
       font-family: var(--font-mono);
-      font-size: 12.5px;
+      font-size: 12px;
       color: var(--text);
       background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      max-width: 460px;
+      flex: 1;
+      min-width: 0;
+      user-select: all;
     }
 
     .gateway-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
-    /* Summary Strip */
-    .summary-row {
+    .gateway-hub-footer {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 20px;
-      padding: 0 2px 14px;
-      font-size: 13px;
+      gap: 6px;
+      padding-top: 5px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .compat-label {
+      font-weight: 600;
       color: var(--text-secondary);
     }
 
-    .summary-item strong {
-      color: var(--text);
+    .compat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .compat-pill {
+      font-size: 10px;
+      font-weight: 500;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .btn-copied {
+      background: var(--success-tint) !important;
+      border-color: var(--success) !important;
+      color: var(--success) !important;
+    }
+
+    /* KPI Metric Cards Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow);
+    }
+
+    .kpi-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value-wrap {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 19px;
       font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .kpi-badge-neutral {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .kpi-badge-info {
+      background: var(--accent-tint);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+
+    .kpi-badge-success {
+      background: var(--success-tint);
+      color: var(--success);
+      border: 1px solid rgba(21, 128, 61, 0.25);
+    }
+
+    .kpi-badge-warn {
+      background: var(--warn-tint);
+      color: var(--warn);
+      border: 1px solid rgba(180, 83, 9, 0.25);
     }
 
     /* Mobile Group Selector */
@@ -474,7 +742,7 @@ export function renderAdminPanelHtml(): string {
       display: none;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 12px;
+      padding-bottom: 10px;
       margin-bottom: 6px;
     }
 
@@ -484,14 +752,14 @@ export function renderAdminPanelHtml(): string {
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .search-wrap {
       flex: 1;
-      min-width: 220px;
-      max-width: 380px;
+      min-width: 180px;
+      max-width: 320px;
     }
 
     /* Server Table / List */
@@ -504,10 +772,10 @@ export function renderAdminPanelHtml(): string {
 
     .server-row {
       display: grid;
-      grid-template-columns: minmax(220px, 1fr) 110px 160px 135px 275px;
+      grid-template-columns: minmax(180px, 1.2fr) 95px 135px 130px 220px;
       align-items: center;
-      gap: 14px;
-      padding: 13px 16px;
+      gap: 10px;
+      padding: 8px 14px;
       border-bottom: 1px solid var(--border);
       transition: background-color 120ms;
     }
@@ -517,15 +785,17 @@ export function renderAdminPanelHtml(): string {
     }
 
     .server-row:hover {
-      background: #fafbfd;
+      background: var(--surface-subtle);
     }
 
     .server-head {
       background: var(--surface-subtle);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      padding: 9px 16px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 7px 14px;
     }
 
     .server-head:hover {
@@ -537,45 +807,142 @@ export function renderAdminPanelHtml(): string {
     }
 
     .srv-alias {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
+      gap: 5px;
     }
 
     .srv-url {
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
       color: var(--text-muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
     .srv-desc {
-      font-size: 12.5px;
+      font-size: 11.5px;
       color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-top: 2px;
+      margin-top: 1px;
     }
 
     .srv-meta {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text-secondary);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      display: flex;
+      align-items: center;
     }
 
+    .group-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      max-width: 90px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Semantic Status Chips */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      line-height: 1.2;
+    }
+
+    .chip-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .status-chip-ok {
+      background: var(--success-tint);
+      color: var(--success);
+      border-color: rgba(21, 128, 61, 0.2);
+    }
+    .status-chip-ok .chip-dot {
+      background: var(--success);
+    }
+
+    .status-chip-warn {
+      background: var(--warn-tint);
+      color: var(--warn);
+      border-color: rgba(180, 83, 9, 0.2);
+    }
+    .status-chip-warn .chip-dot {
+      background: var(--warn);
+    }
+
+    .status-chip-danger {
+      background: var(--danger-tint);
+      color: var(--danger);
+      border-color: rgba(185, 28, 28, 0.2);
+    }
+    .status-chip-danger .chip-dot {
+      background: var(--danger);
+    }
+
+    .status-chip-muted {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+    .status-chip-muted .chip-dot {
+      background: var(--text-muted);
+    }
+
+    /* Fallback classes */
     .status-ok { color: var(--success); font-weight: 600; }
     .status-warn { color: var(--warn); font-weight: 600; }
     .status-danger { color: var(--danger); font-weight: 600; }
     .status-muted { color: var(--text-secondary); font-weight: 500; }
+
+    /* Transport Badge */
+    .transport-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 6px;
+    }
+
+    .transport-sep {
+      color: var(--border-strong);
+    }
 
     .row-actions {
       display: flex;
@@ -585,74 +952,137 @@ export function renderAdminPanelHtml(): string {
       flex-wrap: nowrap;
     }
 
+    .btn-delete {
+      color: var(--text-muted);
+      min-height: 26px;
+      padding: 0 6px;
+      font-size: 11.5px;
+    }
+
+    .btn-delete:hover:not(:disabled) {
+      background: var(--danger-tint) !important;
+      color: var(--danger) !important;
+      border-color: rgba(185, 28, 28, 0.2) !important;
+    }
+
     .empty-state {
-      padding: 44px 20px;
+      padding: 36px 20px;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-icon-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      color: var(--text-muted);
     }
 
     .empty-title {
-      margin: 0 0 6px;
-      font-size: 15px;
+      margin: 0 0 4px;
+      font-size: 14px;
       font-weight: 700;
+      color: var(--text);
     }
 
     .empty-desc {
-      margin: 0 0 18px;
-      font-size: 13.5px;
+      margin: 0 0 14px;
+      font-size: 12px;
       color: var(--text-secondary);
+      max-width: 360px;
+      line-height: 1.45;
     }
 
     /* Modals & Slide-over Drawer */
+    @keyframes backdrop-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: scale(0.97) translateY(-6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    @keyframes drawer-in {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+
     .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: var(--backdrop);
       display: grid;
       place-items: center;
       padding: 16px;
       z-index: 50;
       overflow-y: auto;
+      animation: backdrop-in 150ms ease-out;
     }
 
     .modal {
       width: 100%;
-      max-width: 600px;
+      max-width: 520px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px 22px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 14px 18px;
       max-height: 92vh;
       overflow-y: auto;
+      animation: modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .form-section-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-tertiary);
+      margin: 8px 0 4px;
+      padding-bottom: 2px;
+      border-bottom: 1px dashed var(--border);
     }
 
     .modal .field {
-      margin-bottom: 9px;
-      gap: 4px;
+      margin-bottom: 8px;
+      gap: 3px;
     }
 
     .modal .input,
     .modal .select {
-      min-height: 36px;
-      padding: 6px 10px;
+      min-height: 32px;
+      padding: 5px 8px;
+      font-size: 12px;
     }
 
     .modal-sm {
-      max-width: 420px;
+      max-width: 380px;
     }
 
     .modal-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
     }
 
     .modal-title {
       margin: 0;
-      font-size: 16px;
+      font-size: 14.5px;
       font-weight: 700;
     }
 
@@ -660,48 +1090,53 @@ export function renderAdminPanelHtml(): string {
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 10px;
-      margin-top: 12px;
-      padding-top: 12px;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
       border-top: 1px solid var(--border);
     }
 
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.4);
+      background: var(--backdrop);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: flex;
       justify-content: flex-end;
       z-index: 55;
+      animation: backdrop-in 150ms ease-out;
     }
 
     .drawer {
       width: 100%;
-      max-width: 580px;
+      max-width: 500px;
       height: 100%;
       background: var(--surface);
       border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
       display: flex;
       flex-direction: column;
+      animation: drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .drawer-head {
-      padding: 16px 20px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .drawer-body {
-      padding: 16px 20px 28px;
+      padding: 12px 16px 20px;
       overflow-y: auto;
       flex: 1;
     }
 
     .tool-item, .log-item {
-      padding: 12px 0;
+      padding: 10px 0;
       border-bottom: 1px solid var(--border);
     }
 
@@ -709,17 +1144,53 @@ export function renderAdminPanelHtml(): string {
       border-bottom: none;
     }
 
+    .tool-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .schema-pre {
-      margin: 8px 0 0;
-      padding: 10px;
-      border-radius: 6px;
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      border-radius: var(--radius-xs);
       background: var(--surface-subtle);
       border: 1px solid var(--border);
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      max-height: 320px;
+      overflow-y: auto;
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-word;
+    }
+
+    .schema-pre::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+
+    .schema-pre::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    .r2-viewer {
+      margin-top: 6px;
+      padding: 8px 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xs);
+    }
+
+    .r2-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
     }
 
     .check-row {
@@ -765,6 +1236,104 @@ export function renderAdminPanelHtml(): string {
       display: none;
     }
 
+    @media (max-width: 640px) {
+      .mobile-hidden {
+        display: none !important;
+      }
+      .workspace {
+        padding: 12px;
+      }
+      .topbar {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .topbar-title {
+        font-size: 13.5px;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .search-wrap {
+        width: 100%;
+      }
+      .segmented {
+        width: 100%;
+        display: flex;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .seg-btn {
+        flex: 1;
+        min-height: 44px;
+        justify-content: center;
+        text-align: center;
+        padding: 8px 10px;
+      }
+      .mobile-groups {
+        padding: 8px 0;
+        gap: 6px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .group-btn {
+        min-height: 42px;
+        padding: 8px 14px;
+      }
+      .server-row {
+        padding: 14px 12px;
+      }
+      .row-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+        margin-top: 6px;
+      }
+      .row-actions .btn {
+        min-height: 44px;
+        justify-content: center;
+      }
+      .modal {
+        padding: 16px 14px;
+        max-height: 94vh;
+      }
+      .modal-footer {
+        flex-direction: column-reverse;
+        gap: 8px;
+      }
+      .modal-footer .btn {
+        width: 100%;
+        min-height: 44px;
+      }
+      .drawer {
+        max-width: 100%;
+        width: 100%;
+      }
+      .drawer-head {
+        padding: 14px 16px;
+      }
+      .drawer-body {
+        padding: 14px 16px 24px;
+      }
+      .input, .select {
+        min-height: 44px;
+        font-size: 14px;
+      }
+      .toast-region {
+        bottom: 12px;
+        right: 12px;
+        left: 12px;
+        max-width: none;
+      }
+    }
+
     @media (max-width: 960px) {
       .mobile-only {
         display: inline-flex;
@@ -799,8 +1368,9 @@ export function renderAdminPanelHtml(): string {
         flex-direction: column;
         align-items: stretch;
       }
-      .gateway-info {
-        width: 100%;
+      .gateway-url-row {
+        flex-direction: column;
+        align-items: stretch;
       }
       .gateway-url-box {
         max-width: 100%;
@@ -811,17 +1381,17 @@ export function renderAdminPanelHtml(): string {
         display: grid;
         grid-template-columns: 1fr 1fr;
       }
-      .summary-row {
-        gap: 8px 14px;
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
       }
       .grid-2 {
         grid-template-columns: 1fr;
       }
       .btn {
-        min-height: 44px;
+        min-height: 36px;
       }
       .btn-sm {
-        min-height: 40px;
+        min-height: 30px;
       }
     }
 
@@ -833,18 +1403,37 @@ export function renderAdminPanelHtml(): string {
   </style>
 </head>
 <body>
+  <div id="auth-topbar" class="auth-topbar">
+    <button id="auth-theme-toggle-btn" class="btn btn-ghost btn-sm theme-toggle" type="button" aria-label="Toggle theme" title="Toggle dark/light theme">
+      <span class="theme-icon-wrap" aria-hidden="true"></span>
+      <span class="theme-label">Theme</span>
+    </button>
+  </div>
+
   <!-- Loading State -->
   <main id="loading-view" class="auth-screen">
-    <div class="auth-card">
-      <h1 class="auth-brand">mcp-nexus</h1>
-      <p class="auth-subtitle">Checking admin session…</p>
+    <div class="auth-card" style="text-align: center;">
+      <div class="auth-brand-wrap" style="justify-content: center; margin-bottom: 12px;">
+        <svg class="brand-icon auth-logo spin-pulse" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+      </div>
+      <h1 class="auth-brand" style="margin-bottom: 8px;">mcp-nexus</h1>
+      <p class="auth-subtitle" style="margin-bottom: 0;">Checking admin session…</p>
     </div>
   </main>
 
   <!-- First-Run Setup View -->
   <main id="setup-view" class="auth-screen hidden">
     <form id="setup-form" class="auth-card">
-      <h1 class="auth-brand">mcp-nexus Setup</h1>
+      <div class="auth-brand-wrap">
+        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <h1 class="auth-brand">mcp-nexus Setup</h1>
+      </div>
       <p class="auth-subtitle">Create your personal administrator account for the gateway control panel.</p>
       <div id="setup-error" class="alert alert-error hidden"></div>
       <div class="field">
@@ -866,7 +1455,13 @@ export function renderAdminPanelHtml(): string {
   <!-- Login View -->
   <main id="login-view" class="auth-screen hidden">
     <form id="login-form" class="auth-card">
-      <h1 class="auth-brand">mcp-nexus</h1>
+      <div class="auth-brand-wrap">
+        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <h1 class="auth-brand">mcp-nexus</h1>
+      </div>
       <p class="auth-subtitle">Sign in to manage connected MCP servers, groups, and credentials.</p>
       <div id="login-error" class="alert alert-error hidden"></div>
       <div class="field">
@@ -884,7 +1479,13 @@ export function renderAdminPanelHtml(): string {
   <!-- Unconfigured Notice -->
   <main id="unconfigured-view" class="auth-screen hidden">
     <div class="auth-card">
-      <h1 id="unconfigured-title" class="auth-brand">Admin Auth Not Configured</h1>
+      <div class="auth-brand-wrap">
+        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <h1 id="unconfigured-title" class="auth-brand">Admin Auth Not Configured</h1>
+      </div>
       <p id="unconfigured-subtitle" class="auth-subtitle">Set ADMIN_PASSWORD and ENCRYPTION_KEY in your environment secrets to unlock the Control Panel.</p>
       <button id="unconfigured-retry-btn" class="btn btn-primary hidden" type="button" style="width: 100%; margin-top: 12px">Check Status Again</button>
     </div>
@@ -894,11 +1495,21 @@ export function renderAdminPanelHtml(): string {
   <div id="dashboard-view" class="app-shell hidden">
     <aside class="sidebar" aria-label="Groups navigation">
       <div>
-        <div class="sidebar-brand">mcp-nexus</div>
+        <div class="sidebar-brand">
+          <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>mcp-nexus</span>
+        </div>
         <div class="nav-section-title">Groups</div>
         <nav id="sidebar-groups" class="group-nav"></nav>
       </div>
       <div class="sidebar-footer">
+        <button id="sidebar-theme-toggle-btn" class="btn btn-ghost theme-toggle" type="button" aria-label="Toggle theme" style="justify-content: flex-start;">
+          <span class="theme-icon-wrap" aria-hidden="true"></span>
+          <span class="theme-label">Theme</span>
+        </button>
         <button id="open-logs-btn" class="btn" type="button">Activity &amp; R2 Logs</button>
         <button id="logout-btn" class="btn btn-ghost" type="button">Sign Out</button>
       </div>
@@ -910,6 +1521,10 @@ export function renderAdminPanelHtml(): string {
           <h1 id="workspace-title" class="breadcrumb">All MCPs</h1>
         </div>
         <div class="topbar-actions">
+          <button id="theme-toggle-btn" class="btn btn-ghost theme-toggle" type="button" aria-label="Toggle theme" title="Toggle dark/light theme">
+            <span class="theme-icon-wrap" aria-hidden="true"></span>
+            <span class="theme-label mobile-hidden">Theme</span>
+          </button>
           <button id="mobile-logs-btn" class="btn mobile-only" type="button">Logs</button>
           <button id="mobile-logout-btn" class="btn btn-ghost mobile-only" type="button">Sign Out</button>
           <button id="add-mcp-btn" class="btn btn-primary" type="button">+ Add MCP</button>
@@ -917,18 +1532,40 @@ export function renderAdminPanelHtml(): string {
       </header>
 
       <main class="workspace">
-        <section class="gateway-bar" aria-label="Master MCP endpoint">
-          <div class="gateway-info">
-            <span class="gateway-label">Master Gateway URL</span>
+        <section class="gateway-bar gateway-hub" aria-label="Master MCP endpoint">
+          <div class="gateway-hub-header">
+            <div class="gateway-title-wrap">
+              <span class="gateway-label">Master MCP Gateway</span>
+              <span class="gw-status-badge"><span class="status-dot"></span> Ready</span>
+            </div>
             <div class="segmented" role="tablist" aria-label="Endpoint protocol">
               <button id="gw-tab-mcp" class="seg-btn active" type="button">Streamable HTTP</button>
               <button id="gw-tab-sse" class="seg-btn" type="button">SSE</button>
             </div>
-            <code id="gateway-url-display" class="gateway-url-box">—</code>
           </div>
-          <div class="gateway-actions">
-            <button id="toggle-secret-btn" class="btn btn-sm" type="button">Show URL</button>
-            <button id="copy-gateway-btn" class="btn btn-sm" type="button">Copy URL</button>
+          <div class="gateway-url-row">
+            <code id="gateway-url-display" class="gateway-url-box" title="Click to select all">—</code>
+            <div class="gateway-actions">
+              <button id="toggle-secret-btn" class="btn btn-sm" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                <span>Show URL</span>
+              </button>
+              <button id="copy-gateway-btn" class="btn btn-sm btn-primary" type="button">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Copy URL</span>
+              </button>
+            </div>
+          </div>
+          <div class="gateway-hub-footer">
+            <span class="compat-label">Client Compatibility:</span>
+            <div class="compat-pills">
+              <span class="compat-pill">Claude Desktop</span>
+              <span class="compat-pill">Cursor</span>
+              <span class="compat-pill">Windsurf</span>
+              <span class="compat-pill">Cline</span>
+              <span class="compat-pill">Continue</span>
+              <span class="compat-pill">OpenAI Agents</span>
+            </div>
           </div>
         </section>
 
@@ -937,14 +1574,35 @@ export function renderAdminPanelHtml(): string {
           <a id="oauth-fallback-link" href="#" target="_top" style="font-weight: 700; color: inherit;">Open Authorization Page</a>
         </div>
 
-        <div class="summary-row tabular">
-          <span class="summary-item"><strong id="stat-servers">0</strong> Servers</span>
-          <span aria-hidden="true">·</span>
-          <span class="summary-item"><strong id="stat-groups">0</strong> Groups</span>
-          <span aria-hidden="true">·</span>
-          <span class="summary-item"><strong id="stat-tools">0</strong> Cached Tools</span>
-          <span aria-hidden="true">·</span>
-          <span class="summary-item"><strong id="stat-oauth">0</strong> OAuth Pending</span>
+        <div class="kpi-grid tabular" aria-label="Gateway Metrics">
+          <div class="kpi-card">
+            <div class="kpi-label">Connected Servers</div>
+            <div class="kpi-value-wrap">
+              <span id="stat-servers" class="kpi-value">0</span>
+              <span class="kpi-badge kpi-badge-neutral">Registered</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Active Groups</div>
+            <div class="kpi-value-wrap">
+              <span id="stat-groups" class="kpi-value">0</span>
+              <span class="kpi-badge kpi-badge-neutral">Namespaces</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Cached Tools</div>
+            <div class="kpi-value-wrap">
+              <span id="stat-tools" class="kpi-value">0</span>
+              <span class="kpi-badge kpi-badge-info">Ready</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">OAuth Security</div>
+            <div class="kpi-value-wrap">
+              <span id="stat-oauth" class="kpi-value">0</span>
+              <span id="stat-oauth-badge" class="kpi-badge kpi-badge-success">Encrypted</span>
+            </div>
+          </div>
         </div>
 
         <div id="mobile-groups" class="mobile-groups"></div>
@@ -986,6 +1644,7 @@ export function renderAdminPanelHtml(): string {
       </div>
       <div id="modal-error" class="alert alert-error hidden"></div>
 
+      <div class="form-section-title">General Configuration</div>
       <div class="grid-2">
         <div class="field">
           <label class="field-label" for="srv-alias">Alias</label>
@@ -998,6 +1657,7 @@ export function renderAdminPanelHtml(): string {
         </div>
       </div>
 
+      <div class="form-section-title" style="margin-top: 14px;">Remote Endpoint &amp; Transport</div>
       <div class="field">
         <label class="field-label" for="srv-url">Remote MCP URL</label>
         <input id="srv-url" class="input mono" type="url" required placeholder="https://mcp.example.com/mcp" />
@@ -1018,6 +1678,7 @@ export function renderAdminPanelHtml(): string {
         </div>
       </div>
 
+      <div class="form-section-title" style="margin-top: 14px;">Authentication &amp; Security</div>
       <div class="field">
         <span class="field-label">Authentication Mode</span>
         <div class="segmented" style="align-self: flex-start;">
@@ -1073,7 +1734,10 @@ export function renderAdminPanelHtml(): string {
           <span class="field-label">Redirect Callback URL (register in your OAuth app)</span>
           <div class="callback-copy">
             <input id="oauth-callback-display" class="input mono" type="text" readonly />
-            <button id="copy-callback-btn" class="btn btn-sm" type="button">Copy</button>
+            <button id="copy-callback-btn" class="btn btn-sm btn-icon" type="button" title="Copy redirect callback URL">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <span>Copy</span>
+            </button>
           </div>
         </div>
       </div>
@@ -1131,6 +1795,71 @@ export function renderAdminPanelHtml(): string {
     (function () {
       "use strict";
 
+      var THEME_KEY = "mcp_nexus_theme";
+      var SUN_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+      var MOON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+      var COPY_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+      var CHECK_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+      var EYE_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+      var EYE_OFF_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+
+      function getStoredTheme() {
+        try {
+          return localStorage.getItem(THEME_KEY);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function setStoredTheme(theme) {
+        try {
+          if (theme) {
+            localStorage.setItem(THEME_KEY, theme);
+          } else {
+            localStorage.removeItem(THEME_KEY);
+          }
+        } catch (_) {}
+      }
+
+      function getSystemTheme() {
+        try {
+          if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+            return "dark";
+          }
+        } catch (_) {}
+        return "light";
+      }
+
+      function getEffectiveTheme() {
+        var stored = getStoredTheme();
+        if (stored === "dark" || stored === "light") return stored;
+        return getSystemTheme();
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        var isDark = theme === "dark";
+        var icon = isDark ? SUN_SVG : MOON_SVG;
+        var label = isDark ? "Light Mode" : "Dark Mode";
+
+        document.querySelectorAll(".theme-icon-wrap").forEach(function (node) {
+          node.innerHTML = icon;
+        });
+        document.querySelectorAll(".theme-label").forEach(function (node) {
+          node.textContent = label;
+        });
+      }
+
+      function toggleTheme() {
+        var current = document.documentElement.getAttribute("data-theme") || getEffectiveTheme();
+        var next = current === "dark" ? "light" : "dark";
+        setStoredTheme(next);
+        applyTheme(next);
+      }
+
+      // Synchronously apply theme on init
+      applyTheme(getEffectiveTheme());
+
       var state = {
         overview: null,
         servers: [],
@@ -1184,6 +1913,10 @@ export function renderAdminPanelHtml(): string {
           el(id).classList.add("hidden");
         });
         el(name + "-view").classList.remove("hidden");
+        var authTopbar = el("auth-topbar");
+        if (authTopbar) {
+          authTopbar.classList.toggle("hidden", name === "dashboard");
+        }
       }
 
       async function apiFetch(url, options) {
@@ -1270,6 +2003,17 @@ export function renderAdminPanelHtml(): string {
         el("stat-tools").textContent = String(stats.totalTools || 0);
         el("stat-oauth").textContent = String(stats.oauthPendingCount || 0);
 
+        var oauthBadge = el("stat-oauth-badge");
+        if (oauthBadge) {
+          if (stats.oauthPendingCount > 0) {
+            oauthBadge.textContent = "Action Needed";
+            oauthBadge.className = "kpi-badge kpi-badge-warn";
+          } else {
+            oauthBadge.textContent = "Encrypted";
+            oauthBadge.className = "kpi-badge kpi-badge-success";
+          }
+        }
+
         el("workspace-title").textContent = state.selectedGroup
           ? "Groups / " + state.selectedGroup
           : "All MCPs";
@@ -1303,7 +2047,10 @@ export function renderAdminPanelHtml(): string {
       function renderGatewayBar() {
         var rawUrl = getCurrentGatewayUrl();
         el("gateway-url-display").textContent = state.showSecretUrl ? (rawUrl || "Not configured") : maskUrl(rawUrl);
-        el("toggle-secret-btn").textContent = state.showSecretUrl ? "Hide URL" : "Show URL";
+        var toggleBtn = el("toggle-secret-btn");
+        if (toggleBtn) {
+          toggleBtn.innerHTML = (state.showSecretUrl ? EYE_OFF_ICON_SVG : EYE_ICON_SVG) + " <span>" + (state.showSecretUrl ? "Hide URL" : "Show URL") + "</span>";
+        }
         el("gw-tab-mcp").classList.toggle("active", state.gatewayProtocol === "mcp");
         el("gw-tab-sse").classList.toggle("active", state.gatewayProtocol === "sse");
       }
@@ -1365,16 +2112,28 @@ export function renderAdminPanelHtml(): string {
         });
       }
 
-      function getAuthStatusText(srv) {
+      function getAuthStatusMeta(srv) {
         if (srv.auth_type === "bearer") {
-          return { text: srv.has_auth ? "Bearer configured" : "Bearer missing", cls: srv.has_auth ? "status-ok" : "status-warn" };
+          return {
+            text: srv.has_auth ? "Bearer Active" : "Bearer Missing",
+            chipCls: srv.has_auth ? "status-chip-ok" : "status-chip-warn"
+          };
         }
         if (srv.auth_type === "oauth2") {
-          if (srv.oauth_status === "connected") return { text: "OAuth 2.0 connected", cls: "status-ok" };
-          if (srv.oauth_status === "expired") return { text: "OAuth 2.0 expired", cls: "status-danger" };
-          return { text: "OAuth 2.0 pending", cls: "status-warn" };
+          if (srv.oauth_status === "connected") return { text: "OAuth Connected", chipCls: "status-chip-ok" };
+          if (srv.oauth_status === "expired") return { text: "OAuth Expired", chipCls: "status-chip-danger" };
+          return { text: "OAuth Pending", chipCls: "status-chip-warn" };
         }
-        return { text: "No auth", cls: "status-muted" };
+        return { text: "No Auth", chipCls: "status-chip-muted" };
+      }
+
+      function getAuthStatusText(srv) {
+        var meta = getAuthStatusMeta(srv);
+        var legacyCls = "status-muted";
+        if (meta.chipCls === "status-chip-ok") legacyCls = "status-ok";
+        else if (meta.chipCls === "status-chip-warn") legacyCls = "status-warn";
+        else if (meta.chipCls === "status-chip-danger") legacyCls = "status-danger";
+        return { text: meta.text, cls: legacyCls, chipCls: meta.chipCls };
       }
 
       function renderServersList() {
@@ -1384,16 +2143,21 @@ export function renderAdminPanelHtml(): string {
         if (!state.servers.length) {
           var empty = document.createElement("div");
           empty.className = "empty-state";
+          var iconWrap = document.createElement("div");
+          iconWrap.className = "empty-icon-wrap";
+          iconWrap.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>';
+          empty.appendChild(iconWrap);
+
           var title = document.createElement("h3");
           title.className = "empty-title";
           title.textContent = state.searchQuery || state.authFilter || state.selectedGroup
-            ? "No matching MCP servers"
+            ? "No matching MCP servers found"
             : "No MCP servers connected yet";
           var desc = document.createElement("p");
           desc.className = "empty-desc";
           desc.textContent = state.searchQuery || state.authFilter || state.selectedGroup
-            ? "Try clearing your search or switching group and auth filters."
-            : "Add your first remote MCP server with No Auth, Bearer Token, or OAuth 2.0.";
+            ? "Try clearing your search query or switching active group and authentication filters."
+            : "Connect your first remote MCP server with No Auth, Bearer Token, or OAuth 2.0 to begin routing agent requests.";
           empty.appendChild(title);
           empty.appendChild(desc);
 
@@ -1401,7 +2165,7 @@ export function renderAdminPanelHtml(): string {
             var addBtn = document.createElement("button");
             addBtn.type = "button";
             addBtn.className = "btn btn-primary";
-            addBtn.textContent = "Add First MCP Server";
+            addBtn.textContent = "+ Connect First MCP Server";
             addBtn.addEventListener("click", function () { openServerModal("create"); });
             empty.appendChild(addBtn);
           }
@@ -1432,23 +2196,50 @@ export function renderAdminPanelHtml(): string {
 
           var colGroup = document.createElement("div");
           colGroup.className = "srv-meta";
-          colGroup.textContent = srv.group_name;
+          var grpTag = document.createElement("span");
+          grpTag.className = "group-tag";
+          grpTag.textContent = srv.group_name || "General";
+          colGroup.appendChild(grpTag);
 
           var colAuth = document.createElement("div");
+          colAuth.className = "srv-meta";
           var authMeta = getAuthStatusText(srv);
-          colAuth.className = "srv-meta " + authMeta.cls;
-          colAuth.textContent = authMeta.text;
+          var chip = document.createElement("span");
+          chip.className = "status-chip " + authMeta.chipCls;
+          var dot = document.createElement("span");
+          dot.className = "chip-dot";
+          var label = document.createElement("span");
+          label.className = "chip-text";
+          label.textContent = authMeta.text;
+          chip.appendChild(dot);
+          chip.appendChild(label);
+          colAuth.appendChild(chip);
 
           var colTransport = document.createElement("div");
           colTransport.className = "srv-meta tabular";
-          colTransport.textContent = srv.transport_type + " · " + srv.tools.length + (srv.tools.length === 1 ? " tool" : " tools");
+          var transBadge = document.createElement("span");
+          transBadge.className = "transport-badge";
+          var transType = document.createElement("span");
+          transType.className = "transport-type";
+          var typeMap = { "streamable-http": "HTTP", "sse": "SSE", "auto": "Auto" };
+          transType.textContent = typeMap[srv.transport_type] || srv.transport_type;
+          var sep = document.createElement("span");
+          sep.className = "transport-sep";
+          sep.textContent = "·";
+          var toolCount = document.createElement("span");
+          toolCount.className = "tool-count";
+          toolCount.textContent = srv.tools.length + (srv.tools.length === 1 ? " tool" : " tools");
+          transBadge.appendChild(transType);
+          transBadge.appendChild(sep);
+          transBadge.appendChild(toolCount);
+          colTransport.appendChild(transBadge);
 
           var colActions = document.createElement("div");
           colActions.className = "row-actions";
 
           var testBtn = document.createElement("button");
           testBtn.type = "button";
-          testBtn.className = "btn btn-ghost btn-sm";
+          testBtn.className = "btn btn-sm";
           testBtn.textContent = "Test";
           testBtn.addEventListener("click", function () { handleTestServer(srv.alias, testBtn); });
           colActions.appendChild(testBtn);
@@ -1456,7 +2247,7 @@ export function renderAdminPanelHtml(): string {
           if (srv.auth_type === "oauth2") {
             var authBtn = document.createElement("button");
             authBtn.type = "button";
-            authBtn.className = "btn btn-ghost btn-sm";
+            authBtn.className = srv.oauth_status === "connected" ? "btn btn-sm" : "btn btn-sm btn-primary";
             authBtn.textContent = srv.oauth_status === "connected" ? "Re-Auth" : "Authorize";
             authBtn.addEventListener("click", function () { handleStartOAuth(srv.alias, authBtn); });
             colActions.appendChild(authBtn);
@@ -1464,7 +2255,7 @@ export function renderAdminPanelHtml(): string {
 
           var toolsBtn = document.createElement("button");
           toolsBtn.type = "button";
-          toolsBtn.className = "btn btn-ghost btn-sm";
+          toolsBtn.className = "btn btn-sm";
           toolsBtn.textContent = "Tools";
           toolsBtn.addEventListener("click", function () { openInspectorDrawer("tools", srv.alias); });
           colActions.appendChild(toolsBtn);
@@ -1478,8 +2269,7 @@ export function renderAdminPanelHtml(): string {
 
           var delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "btn btn-ghost btn-sm";
-          delBtn.style.color = "var(--danger)";
+          delBtn.className = "btn btn-ghost btn-sm btn-delete";
           delBtn.textContent = "Delete";
           delBtn.addEventListener("click", function () { openDeleteModal(srv.alias); });
           colActions.appendChild(delBtn);
@@ -1678,11 +2468,41 @@ export function renderAdminPanelHtml(): string {
         srv.tools.forEach(function (tool) {
           var item = document.createElement("div");
           item.className = "tool-item";
+
+          var head = document.createElement("div");
+          head.className = "tool-head";
+
           var nameDiv = document.createElement("div");
           nameDiv.style.fontWeight = "700";
           nameDiv.className = "mono";
           nameDiv.textContent = tool.name;
-          item.appendChild(nameDiv);
+          head.appendChild(nameDiv);
+
+          var copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "btn btn-sm";
+          copyBtn.style.padding = "3px 8px";
+          copyBtn.style.fontSize = "11.5px";
+          copyBtn.innerHTML = COPY_ICON_SVG + " <span>Copy Schema</span>";
+          copyBtn.title = "Copy tool JSON input schema";
+          copyBtn.addEventListener("click", async function () {
+            try {
+              var schemaStr = JSON.stringify(tool.inputSchema || {}, null, 2);
+              await navigator.clipboard.writeText(schemaStr);
+              copyBtn.innerHTML = CHECK_ICON_SVG + " <span>Copied!</span>";
+              copyBtn.classList.add("btn-copied");
+              setTimeout(function () {
+                copyBtn.innerHTML = COPY_ICON_SVG + " <span>Copy Schema</span>";
+                copyBtn.classList.remove("btn-copied");
+              }, 1800);
+              showToast("Copied schema for " + tool.name);
+            } catch (_) {
+              showToast("Could not copy schema.", true);
+            }
+          });
+          head.appendChild(copyBtn);
+          item.appendChild(head);
+
           if (tool.description) {
             var descDiv = document.createElement("div");
             descDiv.style.fontSize = "13px";
@@ -1771,9 +2591,17 @@ export function renderAdminPanelHtml(): string {
             }
 
             var status = document.createElement("span");
-            status.className = entry.status === "error" ? "status-danger" : "status-ok";
+            var isErr = entry.status === "error";
+            status.className = "status-chip " + (isErr ? "status-chip-danger" : "status-chip-ok");
             status.style.flexShrink = "0";
-            status.textContent = entry.status + (entry.duration_ms != null ? " · " + entry.duration_ms + " ms" : "");
+
+            var dot = document.createElement("span");
+            dot.className = "chip-dot";
+            var text = document.createElement("span");
+            text.className = "chip-text";
+            text.textContent = entry.status + (entry.duration_ms != null ? " · " + entry.duration_ms + " ms" : "");
+            status.appendChild(dot);
+            status.appendChild(text);
 
             header.appendChild(leftWrap);
             header.appendChild(status);
@@ -1822,21 +2650,50 @@ export function renderAdminPanelHtml(): string {
 
           var box = document.createElement("div");
           box.className = "r2-viewer";
+
+          var head = document.createElement("div");
+          head.className = "r2-head";
+
           var meta = document.createElement("div");
           meta.className = "field-hint tabular";
-          meta.style.marginTop = "8px";
+          meta.style.margin = "0";
           meta.textContent = chunk.key + " (" + chunk.offset + "–" + (chunk.offset + chunk.returnedLength) + " / " + chunk.totalLength + " chars)";
+          head.appendChild(meta);
+
+          var copyPayloadBtn = document.createElement("button");
+          copyPayloadBtn.type = "button";
+          copyPayloadBtn.className = "btn btn-sm";
+          copyPayloadBtn.style.padding = "3px 8px";
+          copyPayloadBtn.style.fontSize = "11.5px";
+          copyPayloadBtn.innerHTML = COPY_ICON_SVG + " <span>Copy Payload</span>";
+          copyPayloadBtn.title = "Copy offloaded payload content";
+          copyPayloadBtn.addEventListener("click", async function () {
+            try {
+              await navigator.clipboard.writeText(chunk.content || "");
+              copyPayloadBtn.innerHTML = CHECK_ICON_SVG + " <span>Copied!</span>";
+              copyPayloadBtn.classList.add("btn-copied");
+              setTimeout(function () {
+                copyPayloadBtn.innerHTML = COPY_ICON_SVG + " <span>Copy Payload</span>";
+                copyPayloadBtn.classList.remove("btn-copied");
+              }, 1800);
+              showToast("Copied R2 payload chunk.");
+            } catch (_) {
+              showToast("Could not copy payload.", true);
+            }
+          });
+          head.appendChild(copyPayloadBtn);
+          box.appendChild(head);
+
           var pre = document.createElement("pre");
           pre.className = "schema-pre";
           pre.textContent = chunk.content;
-          box.appendChild(meta);
           box.appendChild(pre);
 
           if (chunk.hasMore && chunk.nextOffset !== null) {
             var nextBtn = document.createElement("button");
             nextBtn.type = "button";
             nextBtn.className = "btn btn-sm";
-            nextBtn.style.marginTop = "6px";
+            nextBtn.style.marginTop = "8px";
             nextBtn.textContent = "Load Next Chunk";
             nextBtn.addEventListener("click", function () {
               loadR2Chunk(key, chunk.nextOffset, parentItem);
@@ -1922,11 +2779,24 @@ export function renderAdminPanelHtml(): string {
         state.showSecretUrl = !state.showSecretUrl;
         renderGatewayBar();
       });
+      var copyTimer = null;
       el("copy-gateway-btn").addEventListener("click", async function () {
         var url = getCurrentGatewayUrl();
         if (!url) return;
+        var btn = el("copy-gateway-btn");
         try {
           await navigator.clipboard.writeText(url);
+          if (btn) {
+            btn.innerHTML = CHECK_ICON_SVG + " <span>Copied!</span>";
+            btn.classList.add("btn-copied");
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(function () {
+              if (btn) {
+                btn.innerHTML = COPY_ICON_SVG + " <span>Copy URL</span>";
+                btn.classList.remove("btn-copied");
+              }
+            }, 1800);
+          }
           showToast("Copied Master MCP URL.");
         } catch (_) {
           state.showSecretUrl = true;
@@ -1934,13 +2804,28 @@ export function renderAdminPanelHtml(): string {
           showToast("Copy from the visible URL box.");
         }
       });
+      var callbackCopyTimer = null;
       el("copy-callback-btn").addEventListener("click", async function () {
         var val = el("oauth-callback-display").value;
         if (!val) return;
+        var btn = el("copy-callback-btn");
         try {
           await navigator.clipboard.writeText(val);
+          if (btn) {
+            btn.innerHTML = CHECK_ICON_SVG + " <span>Copied!</span>";
+            btn.classList.add("btn-copied");
+            clearTimeout(callbackCopyTimer);
+            callbackCopyTimer = setTimeout(function () {
+              if (btn) {
+                btn.innerHTML = COPY_ICON_SVG + " <span>Copy</span>";
+                btn.classList.remove("btn-copied");
+              }
+            }, 1800);
+          }
           showToast("Copied OAuth callback URL.");
-        } catch (_) {}
+        } catch (_) {
+          showToast("Could not copy callback URL.", true);
+        }
       });
 
       var searchTimer = null;
@@ -2096,10 +2981,16 @@ export function renderAdminPanelHtml(): string {
         if (ev.target === el("drawer-backdrop")) closeInspectorDrawer();
       });
       document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") {
-          closeServerModal();
-          closeDeleteModal();
-          closeInspectorDrawer();
+        if (ev.key === "Escape" || ev.key === "Esc") {
+          var serverOpen = !el("server-modal-backdrop").classList.contains("hidden");
+          var deleteOpen = !el("delete-modal-backdrop").classList.contains("hidden");
+          var drawerOpen = !el("drawer-backdrop").classList.contains("hidden");
+          if (serverOpen || deleteOpen || drawerOpen) {
+            ev.preventDefault();
+            closeServerModal();
+            closeDeleteModal();
+            closeInspectorDrawer();
+          }
         }
       });
 
@@ -2113,6 +3004,22 @@ export function renderAdminPanelHtml(): string {
             : ("OAuth failed for '" + (ev.data.alias || "server") + "'."), !ev.data.ok);
         }
       });
+
+      ["theme-toggle-btn", "sidebar-theme-toggle-btn", "auth-theme-toggle-btn"].forEach(function (id) {
+        var btn = el(id);
+        if (btn) btn.addEventListener("click", toggleTheme);
+      });
+
+      try {
+        var mq = window.matchMedia("(prefers-color-scheme: dark)");
+        if (mq && mq.addEventListener) {
+          mq.addEventListener("change", function () {
+            if (!getStoredTheme()) {
+              applyTheme(getEffectiveTheme());
+            }
+          });
+        }
+      } catch (_) {}
 
       bootstrap();
     })();

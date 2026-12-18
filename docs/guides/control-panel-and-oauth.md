@@ -18,26 +18,54 @@ The `mcp-nexus` Control Panel lets you personally organize MCP servers by group,
 
 ---
 
-## 2. Managing Groups & Master Gateway URLs
+## 2. Managing Groups & Master Gateway Connection Hub
 
-- **Master Gateway URL Bar:** Switch between **Streamable HTTP** (`/:secret/mcp`) and **SSE** (`/:secret/sse`), keep your secret slug masked by default, reveal it via **Show URL**, or copy it cleanly with **Copy URL** to paste into Claude, Cursor, Windsurf, or Cline.
+- **Master Gateway Hub:** Switch between **Streamable HTTP** (`/:secret/mcp`) and **SSE** (`/:secret/sse`), view live gateway health dot indicator (`Ready`), reveal or mask secret slugs, and copy connection URLs with instant 1.8-second animated checkmark feedback ("Copied!").
+- **Client Compatibility Pills:** Shows verified client tags (`Claude Desktop`, `Cursor`, `Windsurf`, `Cline`, `Continue`) for rapid client onboarding.
+- **KPI Metric Strip:** 4 elevated metric cards at the top of the workspace:
+  - **Connected Servers:** Live count of registered remote servers.
+  - **Configured Groups:** Total distinct organizational groups.
+  - **Cached Tools:** Total synced MCP tool schemas ready for invocation.
+  - **OAuth Security:** Real-time count of encrypted OAuth 2.0 connections with an `Encrypted` badge.
+- **Dual-Theme Design System:** Switch between Light and Dark themes anytime using the Sun/Moon toggle button in the topbar, sidebar, or login screen. Theme preference is persisted in `localStorage` and automatically syncs with system `prefers-color-scheme`.
 - **Groups Sidebar & Mobile Strip:** Assign any server a group name (`General` by default, up to 40 chars). Click a group in the sidebar (or mobile tab bar) to filter the table, or combine with search (`alias`, `group`, `description`, `url`, tool names) and auth-mode tabs (`All`, `No Auth`, `Bearer`, `OAuth 2.0`).
 
 ---
 
 ## 3. Adding Servers Across All 3 Auth Modes
 
-Click **+ Add MCP** and choose one of three authentication tabs:
+Click **+ Add MCP** and fill out the clean 3-section dialog (`General Configuration`, `Remote Endpoint & Transport`, and `Authentication & Security`):
 
 1. **No Auth (`none`):** For open/public remote MCP endpoints. Optionally check **Test connection & sync tools on save** to probe transport and cache tools immediately.
 2. **Bearer / Header (`bearer`):** Enter your `Authorization` header (for example `Bearer sk-...` or `Basic ...`). The credential is encrypted with AES-256-GCM before saving; when editing later, leaving the field blank keeps the existing encrypted credential intact.
 3. **OAuth 2.0 (`oauth2`):**
-   - **Authorization Code (PKCE S256):** Provide `Authorization URL`, `Token URL`, `Client ID`, optional `Client Secret`, and optional space-separated `Scopes`. Register the copyable callback URL shown in the modal (`https://<your-gateway-host>/api/oauth/callback`) in your OAuth provider app. Click **Save Server** and then **Authorize** (or leave **Launch OAuth authorization after saving** checked) to sign in at the provider; tokens are encrypted at rest and automatically sync back to the dashboard.
+   - **Authorization Code (PKCE S256):** Provide `Authorization URL`, `Token URL`, `Client ID`, optional `Client Secret`, and optional space-separated `Scopes`. Register the copyable callback URL shown in the modal (`https://<your-gateway-host>/api/oauth/callback`) in your OAuth provider app (includes 1-click animated copy button). Click **Save Server** and then **Authorize** (or leave **Launch OAuth authorization after saving** checked) to sign in at the provider; tokens are encrypted at rest and automatically sync back to the dashboard.
    - **Client Credentials (M2M):** Provide `Token URL`, `Client ID`, `Client Secret`, and optional `Scopes`. `mcp-nexus` exchanges credentials directly (`POST` form-encoded) and syncs tools automatically.
 
 ---
 
-## 4. Tools, Execution Logs & R2 Output Inspector
+## 4. Server Data Grid, Badges & Action Hierarchy
 
-- Click **Tools** on any server row to view its cached MCP tool names, descriptions, and JSON `inputSchema`.
-- Click **Activity & R2 Logs** (or **Logs** on mobile) to review recent `call_tool` runs, subtle `[agent: <name>]` caller badges (when AI agents connect with `?agent=` or `x-mcp-agent`), latency (`ms`), sanitized error messages, and **Inspect R2 Output** buttons that paginate `> 15,000`-char payloads in `4,000`-character chunks directly inside the drawer. You can also query `GET /api/admin/logs?agent=<name>` programmatically.
+- **Rebalanced Columns:** Displays Alias/URL, Group tag, Authentication chip, Transport badge, and structured Action buttons.
+- **Semantic Status Chips:**
+  - `Bearer Active` (soft emerald dot + border) / `Bearer Missing` (soft amber warning).
+  - `OAuth Connected` (soft emerald dot) / `OAuth Pending` (soft amber warning) / `OAuth Expired` (soft red danger).
+  - `No Auth` (neutral gray dot + border).
+- **Action Button Hierarchy:**
+  - Primary utilities (`Tools`, `Test`) in clean, bordered `.btn.btn-sm` for instant discoverability.
+  - High-priority `Authorize` highlighted in primary accent when OAuth token acquisition is required.
+  - Secondary `Edit` button in subtle ghost styling.
+  - Danger `Delete` button with quiet default styling transitioning to soft red on hover, preventing accidental triggers.
+
+---
+
+## 5. Tools, Execution Logs & Enterprise Drawer Inspector
+
+- **1-Click "Copy Schema":** Click **Tools** on any server row to open the slide-over drawer; each tool features its name, description, formatted JSON `inputSchema` with word wrapping, and an instant **"Copy Schema"** button with animated checkmark feedback.
+- **Activity & R2 Logs:** Click **Activity & R2 Logs** (or **Logs** on mobile) to review recent `call_tool` runs, subtle `[agent: <name>]` caller badges, latency (`ms`), sanitized error messages, and semantic status chips.
+- **1-Click "Copy Payload":** Click **Inspect R2 Output** to inspect `> 15,000`-char payloads paginated in `4,000`-character chunks, complete with a 1-click **"Copy Payload"** action button.
+- **Mobile Ergonomics & Accessibility:**
+  - Touch targets $\ge 42-44\text{px}$ across all mobile buttons, tabs, and form controls.
+  - On viewports $\le 640\text{px}$, the slide-over drawer expands to 100% width and action buttons stack in a thumb-friendly grid.
+  - Full keyboard accessibility with high-contrast `:focus-visible` outline rings (`2px solid var(--accent)`).
+  - Pressing `Escape` anywhere cleanly dismisses any open modal or drawer.

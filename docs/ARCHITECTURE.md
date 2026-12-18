@@ -88,3 +88,14 @@ Incoming MCP requests to `/:secret/mcp` or `/:secret/sse` optionally accept per-
 | `username` | `TEXT` | `NOT NULL` | Bootstrapped `/admin` username |
 | `password_hash` | `TEXT` | `NOT NULL` | PBKDF2-SHA256 salted password hash (`pbkdf2$...`) |
 | `created_at` / `updated_at` | `TEXT` | `NOT NULL` | SQLite UTC timestamps |
+
+---
+
+## 4. Web Control Panel Architecture (`src/admin/ui.ts`)
+
+The Web Control Panel (`/admin`) is delivered as a zero-dependency, self-contained single-page application embedded directly in the Worker with strict Content Security Policy (`ADMIN_PANEL_CSP`):
+- **Design System:** Dual-theme engine supporting Light and Dark modes with automatic `prefers-color-scheme` synchronization, unified 8-step spacing scale, and pure inline SVG iconography.
+- **Gateway Hub & KPI Metrics:** Real-time health indicator dot (`Ready`), secret slug mask/unmask, 1.8-second animated copy checkmark feedback, client compatibility pills, and 4 elevated KPI stat cards.
+- **Server Data Grid:** 5-column responsive layout with semantic status chips (`.status-chip` with 6px colored indicator dots), monospace transport badges, and hierarchical row actions.
+- **Slide-Over Drawer:** Hardware-accelerated sliding drawer (`220ms` cubic-bezier) with 4px backdrop frosted blur, 1-click **"Copy Schema"** action, pre-wrap monospace formatting, and paginated R2 payload inspector with **"Copy Payload"** action.
+- **Ergonomics & Accessibility:** High-contrast focus rings (`:focus-visible`), global `Escape` dismissal for all modals/drawers, and mobile touch targets $\ge 42-44\text{px}$ across all viewports.

@@ -37,3 +37,9 @@ Index of all implementation and fix logs under `project/logs/`.
 | `mah-phase-02-transport-retry.md` | File | MAH-Phase-02 | Upstream `429 Retry-After` & `502`/`503`/`504` error classification + 1-time transient retry on idempotent `discoverRemoteMcp` (`src/proxy/transport.ts`, `src/proxy/client.ts`) |
 | `mah-phase-03-agent-context-audit.md` | File | MAH-Phase-03 | Opt-in `?agent`/`?readonly`/`?groups` context, `execution_logs.agent_name` migration + D1 fallback, `call_tool` `401` retry wiring, and Logs UI badge |
 | `mah-phase-04-tests-docs-freeze.md` | File | MAH-Phase-04 | Regression tests across 7 suites (78/78 tests pass), full docs sync, and BASELINE-07 freeze |
+| `uip-phase-01-dual-theme.md` | File | UIP-Phase-01 | Dual-Theme design system, CSS tokens, theme switcher component, and branded SVG icons in `src/admin/ui.ts` |
+| `uip-phase-02-gateway-kpi.md` | File | UIP-Phase-02 | Redesigned Master Gateway Connection Hub, animated copy feedback, and elevated KPI Metric Cards grid in `src/admin/ui.ts` |
+| `uip-phase-03-grid-badges.md` | File | UIP-Phase-03 | Server Data Grid architecture, semantic status chips with colored indicator dots, group tags, transport badges, and action hierarchy in `src/admin/ui.ts` |
+| `uip-phase-04-modals-drawer.md` | File | UIP-Phase-04 | Modal form ergonomics, section headers, slide-over drawer entrance animations, blur, schema preformatting & quick-copy actions in `src/admin/ui.ts` |
+| `uip-phase-05-mobile-a11y-freeze.md` | File | UIP-Phase-05 | Mobile touch targets, keyboard focus-visible rings, ESC modal dismissal, docs sync, and BASELINE-09 freeze |
+| `uip-compact-design.md` | File | UIP-Compact | Ultra-compact, small-size, clean and professional developer-grade UI refactoring in `src/admin/ui.ts` |

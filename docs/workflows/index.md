@@ -1,9 +1,10 @@
 # Common Workflows
 
 ## 1. Personal Panel + AI Chat Sync
-1. Open `/admin` in your browser, sign in, and click **+ Add MCP** to connect a server (No Auth, Bearer, or OAuth 2.0) into a group such as **Work** or **DevTools**.
-2. Ask your connected AI agent in chat (`list_mcps` -> `call_tool`): every server and OAuth 2.0 token authorized in `/admin` is immediately usable in AI chat.
-3. Conversely, ask your AI agent to add/reorganize MCPs via `connect_mcp` or `edit_mcp`: reload `/admin` to see the updated groups and cached tools visually.
+1. Open `/admin` in your browser (toggle between Dark and Light mode anytime with the Sun/Moon button), sign in, and click **+ Add MCP** to connect a server (No Auth, Bearer, or OAuth 2.0) into a group such as **Work** or **DevTools**.
+2. Review live gateway status dot, KPI metric cards, and 1-click copy your formatted JSON tool schemas or R2 payloads inside the slide-over drawer.
+3. Ask your connected AI agent in chat (`list_mcps` -> `call_tool`): every server and OAuth 2.0 token authorized in `/admin` is immediately usable in AI chat.
+4. Conversely, ask your AI agent to add/reorganize MCPs via `connect_mcp` or `edit_mcp`: reload `/admin` to see the updated groups, semantic status chips, and cached tools visually.
 
 ## 2. Connect an OAuth 2.0 Remote MCP Server
 1. Open `/admin` -> **+ Add MCP** -> choose **OAuth 2.0** (`Authorization Code PKCE S256` or `Client Credentials`).

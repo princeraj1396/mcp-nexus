@@ -30,3 +30,8 @@ Index of all module and code-anatomy documents under `project/modules/`.
 | `mah-phase-02-transport-retry.md` | File | MAH-Phase-02 | Internal breakdown of `parseRetryAfterSeconds`, `formatUpstreamHttpError`, `429`/`5xx` transport guards (`src/proxy/transport.ts`), and read-only discovery retry (`src/proxy/client.ts`) |
 | `mah-phase-03-agent-context-audit.md` | File | MAH-Phase-03 | Internal breakdown of opt-in `McpAgentContext`, `agent_name` migration + D1 fallback, `call_tool` `401` wiring, `/api/admin/logs?agent=`, and Logs badge UI |
 | `mah-phase-04-tests-docs.md` | File | MAH-Phase-04 | Internal breakdown of 78-test regression suite across 9 test files, full docs sync, and BASELINE-07 freeze |
+| `uip-phase-01-dual-theme.md` | File | UIP-Phase-01 | Internal breakdown of Dual-Theme CSS tokens, Sun/Moon theme engine, and branded SVG icons in `src/admin/ui.ts` |
+| `uip-phase-02-gateway-kpi.md` | File | UIP-Phase-02 | Internal breakdown of Master Gateway Hub, animated copy feedback engine, and 4-card KPI metric grid in `src/admin/ui.ts` |
+| `uip-phase-03-grid-badges.md` | File | UIP-Phase-03 | Internal breakdown of Server Data Grid layout, semantic status chips, group tags, transport badges, and action hierarchy in `src/admin/ui.ts` |
+| `uip-phase-04-modals-drawer.md` | File | UIP-Phase-04 | Internal breakdown of modal dialog transitions, section headers, slide-over drawer blur, schema preformatting & quick-copy actions in `src/admin/ui.ts` |
+| `uip-phase-05-mobile-a11y.md` | File | UIP-Phase-05 | Internal breakdown of mobile touch targets, focus-visible states, keyboard event listeners, and responsive breakpoints in `src/admin/ui.ts` |
