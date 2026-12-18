@@ -14,6 +14,12 @@ import { ADMIN_PANEL_CSP, renderAdminPanelHtml } from "./admin/ui";
 import { createMasterMcpServer } from "./server";
 import { getGatewaySetting, MASTER_AI_INSTRUCTION_KEY } from "./storage/d1";
 import type { Env, McpAgentContext } from "./types";
+import {
+  createBrandPngResponse,
+  createBrandSvgResponse,
+  createFaviconIcoResponse,
+  createWebManifestResponse,
+} from "./utils/branding";
 import { constantTimeEqual, redactSensitiveText } from "./utils/crypto";
 
 const MAX_REQUEST_BODY_BYTES = 1_048_576; // 1 MiB
@@ -41,7 +47,11 @@ function applySecurityHeaders(response: Response): Response {
   headers.set("Referrer-Policy", "no-referrer");
 
   const contentType = headers.get("content-type") ?? "";
-  if (!contentType.includes("text/event-stream")) {
+  const existingCacheControl = headers.get("cache-control") ?? "";
+  if (
+    !contentType.includes("text/event-stream") &&
+    !existingCacheControl.startsWith("public,")
+  ) {
     headers.set("Cache-Control", "no-store");
   }
 
@@ -69,6 +79,18 @@ app.use("*", async (c, next) => {
 app.get("/health", (c) => {
   return c.json({ status: "ok", service: "mcp-nexus" });
 });
+
+// Public cached brand icons, favicons & Web App Manifest (Workers + Pages + Node parity)
+app.get("/favicon.svg", () => createBrandSvgResponse("dark"));
+app.get("/favicon-light.svg", () => createBrandSvgResponse("light"));
+app.get("/favicon.ico", () => createFaviconIcoResponse());
+app.get("/favicon-32x32.png", () => createBrandPngResponse("favicon32"));
+app.get("/apple-touch-icon.png", () => createBrandPngResponse("apple"));
+app.get("/apple-touch-icon-precomposed.png", () => createBrandPngResponse("apple"));
+app.get("/icon-192.png", () => createBrandPngResponse("icon192"));
+app.get("/icon-512.png", () => createBrandPngResponse("icon512"));
+app.get("/manifest.webmanifest", () => createWebManifestResponse());
+app.get("/site.webmanifest", () => createWebManifestResponse());
 
 // Control Panel web shell (contains zero embedded secrets; auth handled by /api/admin/*)
 app.get("/admin", (c) => {
@@ -206,7 +228,14 @@ async function handleMcpRequest(c: Context<{ Bindings: Env }>): Promise<Response
     ? { ...baseContext, masterInstruction }
     : baseContext;
 
-  const server = createMasterMcpServer(c.env, agentContext);
+  let publicOrigin: string | undefined;
+  try {
+    publicOrigin = new URL(c.req.url).origin;
+  } catch {
+    publicOrigin = undefined;
+  }
+
+  const server = createMasterMcpServer(c.env, agentContext, publicOrigin);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
   });

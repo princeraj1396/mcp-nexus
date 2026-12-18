@@ -50,3 +50,4 @@ Index of all implementation and fix logs under `project/logs/`.
 | `aiid-phase-05-tests-docs-freeze.md` | File | AIID-Phase-05 | End-to-end Vitest suite (`tests/ai-identity.test.ts`, 10/10 suites, 82/82 tests), `project/` + `docs/` sync, and `BASELINE-11` freeze |
 | `aiid-patch-01-group-select.md` | File | AIID-Patch-01 | Converted Add/Edit MCP Server modal Group field (`#srv-group`) from `<input>` + `<datalist>` to a native `<select>` dropdown populated with added groups |
 | `cf-autosetup-patch-01-index-order.md` | File | CF-Patch-01 | Fixed Cloudflare Pages rebuild D1 error (`7500: no such column: short_id`) by running `ALTER TABLE` migrations strictly before `CREATE [UNIQUE] INDEX` in `scripts/cf-auto-setup.mjs` |
+| `branding-icons-setup.md` | File | Branding | Unified `mcp-nexus` squircle logo, public `/favicon.*`/`/apple-touch-icon.png`/`/icon-*.png`/`/manifest.webmanifest` routes, `/admin` head branding, and MCP `serverInfo.icons` |

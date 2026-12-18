@@ -1,5 +1,13 @@
 // Self-contained Web Control Panel UI served at GET /admin
 
+import {
+  APP_DESCRIPTION,
+  APP_NAME,
+  BRAND_THEME_COLOR_DARK,
+  BRAND_THEME_COLOR_LIGHT,
+  renderBrandBadgeSvg,
+} from "../utils/branding";
+
 export const ADMIN_PANEL_CSP =
   "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'";
 
@@ -9,7 +17,24 @@ export function renderAdminPanelHtml(): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>mcp-nexus — Gateway Control Panel</title>
+  <title>${APP_NAME} — Gateway Control Panel</title>
+  <meta name="description" content="${APP_DESCRIPTION}" />
+  <meta name="application-name" content="${APP_NAME}" />
+  <meta name="apple-mobile-web-app-title" content="${APP_NAME}" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="${BRAND_THEME_COLOR_LIGHT}" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="${BRAND_THEME_COLOR_DARK}" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="shortcut icon" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta property="og:title" content="${APP_NAME} — Gateway Control Panel" />
+  <meta property="og:description" content="${APP_DESCRIPTION}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="/icon-512.png" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -1871,10 +1896,7 @@ export function renderAdminPanelHtml(): string {
   <main id="loading-view" class="auth-screen">
     <div class="auth-card" style="text-align: center;">
       <div class="auth-brand-wrap" style="justify-content: center; margin-bottom: 12px;">
-        <svg class="brand-icon auth-logo spin-pulse" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
+        ${renderBrandBadgeSvg(42, "brand-icon auth-logo spin-pulse")}
       </div>
       <h1 class="auth-brand" style="margin-bottom: 8px;">mcp-nexus</h1>
       <p class="auth-subtitle" style="margin-bottom: 0;">Checking admin session…</p>
@@ -1885,10 +1907,7 @@ export function renderAdminPanelHtml(): string {
   <main id="setup-view" class="auth-screen hidden">
     <form id="setup-form" class="auth-card">
       <div class="auth-brand-wrap">
-        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
+        ${renderBrandBadgeSvg(32, "brand-icon auth-logo")}
         <h1 class="auth-brand">mcp-nexus Setup</h1>
       </div>
       <p class="auth-subtitle">Create your personal administrator account for the gateway control panel.</p>
@@ -1913,10 +1932,7 @@ export function renderAdminPanelHtml(): string {
   <main id="login-view" class="auth-screen hidden">
     <form id="login-form" class="auth-card">
       <div class="auth-brand-wrap">
-        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
+        ${renderBrandBadgeSvg(32, "brand-icon auth-logo")}
         <h1 class="auth-brand">mcp-nexus</h1>
       </div>
       <p class="auth-subtitle">Sign in to manage connected MCP servers, groups, and credentials.</p>
@@ -1937,10 +1953,7 @@ export function renderAdminPanelHtml(): string {
   <main id="unconfigured-view" class="auth-screen hidden">
     <div class="auth-card">
       <div class="auth-brand-wrap">
-        <svg class="brand-icon auth-logo" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
+        ${renderBrandBadgeSvg(32, "brand-icon auth-logo")}
         <h1 id="unconfigured-title" class="auth-brand">Admin Auth Not Configured</h1>
       </div>
       <p id="unconfigured-subtitle" class="auth-subtitle">Set ADMIN_PASSWORD and ENCRYPTION_KEY in your environment secrets to unlock the Control Panel.</p>
@@ -1953,10 +1966,7 @@ export function renderAdminPanelHtml(): string {
     <aside class="sidebar" aria-label="Groups navigation">
       <div>
         <div class="sidebar-brand">
-          <svg class="brand-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
-            <circle cx="12" cy="12" r="3"></circle>
-          </svg>
+          ${renderBrandBadgeSvg(22, "brand-icon")}
           <span>mcp-nexus</span>
         </div>
         <div class="nav-section-row">

@@ -34,6 +34,12 @@ import {
   type McpServerPublicInfo,
   type McpServerRecord,
 } from "./types";
+import {
+  APP_DESCRIPTION,
+  APP_NAME,
+  APP_TITLE,
+  getMcpServerIcons,
+} from "./utils/branding";
 import { encryptSecret, redactSensitiveText } from "./utils/crypto";
 
 const ALIAS_REGEX = /^[a-zA-Z0-9_-]+$/;
@@ -278,6 +284,7 @@ function readOnlyErrorResponse(toolName: string) {
 export function createMasterMcpServer(
   env: Env,
   context?: McpAgentContext,
+  publicOrigin?: string,
 ): McpServer {
   const normalizedAgentName = sanitizeAgentName(context?.agentName);
   const isReadOnly = context?.readOnly === true;
@@ -285,8 +292,14 @@ export function createMasterMcpServer(
 
   const server = new McpServer(
     {
-      name: "mcp-nexus",
+      name: APP_NAME,
+      title: APP_TITLE,
       version: APP_VERSION,
+      description: APP_DESCRIPTION,
+      icons: getMcpServerIcons(publicOrigin),
+      ...(publicOrigin && /^https?:\/\//i.test(publicOrigin)
+        ? { websiteUrl: publicOrigin.replace(/\/+$/, "") }
+        : {}),
     },
     {
       instructions: buildMasterGatewayInstructions(context?.masterInstruction),
